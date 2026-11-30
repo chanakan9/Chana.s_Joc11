@@ -369,6 +369,56 @@
       gap: 20px;
     }
 
+    /* Sheet 3: Number Concepts, Place Value, Patterns & Ordering (8 Items) */
+    .sheet3-inner-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheet3-problems-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 6px;
+      margin-bottom: 8px;
+    }
+
+    .sheet3-problem-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sheet3-ans-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: clamp(14.5px, 1.8vw, 16px);
+      font-weight: 600;
+    }
+
+    .ans-underline-label {
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      flex-shrink: 0;
+    }
+
+    .sheet3-blank-ans {
+      flex: 1;
+      max-width: 520px;
+    }
+
+    .pattern-dots {
+      display: inline-block;
+      letter-spacing: 1px;
+      margin: 0 4px;
+      font-weight: 500;
+    }
+
     .coloring-footer {
       display: flex;
       align-items: flex-end;
@@ -409,7 +459,7 @@
       }
     }
 
-    /* Exact A4 Print Styles: exactly 2 sheets, each a fixed-height full A4 page */
+    /* Exact A4 Print Styles: strictly 3 sheets, each a fixed-height full A4 page */
     @page {
       size: 210mm 297mm;
       margin: 0;
@@ -441,7 +491,7 @@
         display: block !important;
       }
 
-      /* Each sheet is a fixed 297mm box = one A4 page. Never taller, so it can never spill to a 3rd/4th page. */
+      /* Each sheet is a fixed 296mm box = one A4 page. Never spills to an extra blank page. */
       .worksheet-page {
         display: flex !important;
         flex-direction: column !important;
@@ -542,7 +592,8 @@
 
       .equation-row,
       .method-label,
-      .final-ans-row {
+      .final-ans-row,
+      .sheet3-ans-row {
         font-size: 16.5px !important;
         line-height: 1.3 !important;
       }
@@ -575,6 +626,23 @@
         gap: 6.5mm !important;
       }
 
+      /* Sheet 3: 8 number-sense & pattern problems spread comfortably over full A4 page */
+      .sheet3-problems-list {
+        flex: 1 1 auto !important;
+        justify-content: space-between !important;
+        gap: 4mm !important;
+        margin-top: 2mm !important;
+        margin-bottom: 2mm !important;
+      }
+
+      .sheet3-problem-item {
+        gap: 3.5mm !important;
+      }
+
+      .sheet3-blank-ans {
+        max-width: 130mm !important;
+      }
+
       .coloring-footer {
         margin-top: 2mm !important;
       }
@@ -602,7 +670,7 @@
     <div class="control-bar">
       <div class="brand-info">
         <h1>📝 ระบบสร้างใบงานโจทย์ปัญหาคณิตศาสตร์ (พร้อมปริ้น)</h1>
-        <p>สร้างโจทย์ปัญหาการบวกและการลบตามแนวต้นฉบับ กดรับโจทย์ใหม่ได้ไม่ซ้ำเดิม</p>
+        <p>สร้างใบงานคณิตศาสตร์รวม 3 แผ่น ตามแนวต้นฉบับ กดรับโจทย์ใหม่ได้ไม่ซ้ำเดิม</p>
       </div>
       <div class="control-actions">
         <button type="button" class="btn btn-primary" id="btnNewWorksheet">
@@ -621,10 +689,9 @@
     </div>
   </div>
 
-  <!-- Printable Worksheets Container -->
+  <!-- Printable Worksheets Container (3 A4 Sheets Total) -->
   <main class="sheets-workspace" id="sheetsWorkspace">
-
-    <!-- SHEET 1: 5 Short Symbolic Problems + 1 Long Method Problem -->
+    <!-- SHEET 1: 8 Short Symbolic Problems + 2 Long Method Problems -->
     <section class="worksheet-page page-break-after" aria-label="ใบงานแผ่นที่ 1">
       <div class="sheet-dashed-frame">
         <div>
@@ -640,7 +707,7 @@
           </div>
 
           <div class="short-problems-list" id="shortProblemsList">
-            <!-- 5 short problems populated via JS -->
+            <!-- 8 short problems populated via JS -->
           </div>
 
           <!-- Banner 2 -->
@@ -659,7 +726,7 @@
     </section>
 
     <!-- SHEET 2: Long Method Problems #3, #4, #5, #6 -->
-    <section class="worksheet-page" aria-label="ใบงานแผ่นที่ 2">
+    <section class="worksheet-page page-break-after" aria-label="ใบงานแผ่นที่ 2">
       <div class="sheet-dashed-frame">
         <div class="page2-problems" id="sheet2LongProblems">
           <!-- Long Problems #3 to #6 populated via JS -->
@@ -698,6 +765,62 @@
       </div>
     </section>
 
+    <!-- SHEET 3: 8 Number Sense, Place Value, Patterns & Ordering Problems (Modeled after attached sheet) -->
+    <section class="worksheet-page" aria-label="ใบงานแผ่นที่ 3">
+      <div class="sheet-dashed-frame">
+        <div class="sheet3-inner-wrap">
+          <div class="section-banner-row">
+            <svg class="star-deco" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+            <div class="section-banner">จงเติมคำตอบให้ถูกต้อง</div>
+            <svg class="star-deco" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          </div>
+
+          <div class="sheet3-problems-list" id="sheet3ProblemsList">
+            <!-- 8 number-sense & pattern problems populated via JS -->
+          </div>
+        </div>
+
+        <!-- Cute Black & White Coloring Footer -->
+        <div class="coloring-footer" aria-hidden="true">
+          <svg width="120" height="58" viewBox="0 0 120 58" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="20 16 23 24 31 24 25 29 27 37 20 32 13 37 15 29 9 24 17 24"/>
+            <circle cx="48" cy="18" r="3.5"/>
+            <polygon points="74 26 76.5 32 83 32 78 36 79.8 42 74 38.5 68.2 42 70 36 65 32 71.5 32"/>
+          </svg>
+
+          <svg width="210" height="96" viewBox="0 0 210 96" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Smiling Sun & Open Book -->
+            <circle cx="46" cy="48" r="18" fill="#ffffff"/>
+            <line x1="46" y1="22" x2="46" y2="15"/>
+            <line x1="46" y1="74" x2="46" y2="81"/>
+            <line x1="20" y1="48" x2="13" y2="48"/>
+            <line x1="72" y1="48" x2="79" y2="48"/>
+            <line x1="28" y1="30" x2="23" y2="25"/>
+            <line x1="64" y1="30" x2="69" y2="25"/>
+            <line x1="28" y1="66" x2="23" y2="71"/>
+            <line x1="64" y1="66" x2="69" y2="71"/>
+            <circle cx="40" cy="45" r="2" fill="#111827"/>
+            <circle cx="52" cy="45" r="2" fill="#111827"/>
+            <path d="M40 53 Q46 58 52 53"/>
+            <!-- Open Book -->
+            <g transform="translate(105, 18)">
+              <path d="M10 16 Q30 10 50 18 L50 64 Q30 56 10 62 Z" fill="#ffffff"/>
+              <path d="M90 16 Q70 10 50 18 L50 64 Q70 56 90 62 Z" fill="#ffffff"/>
+              <line x1="20" y1="32" x2="40" y2="34"/>
+              <line x1="20" y1="44" x2="40" y2="46"/>
+              <line x1="60" y1="34" x2="80" y2="32"/>
+              <line x1="60" y1="46" x2="80" y2="44"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="page-number-badge">3</div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -773,13 +896,7 @@
       `
     };
 
-    // Rich Pool of Primary Math Word Problems Modeled After test.pdf Archetypes:
-    // 1) add_more: มีอยู่เดิม + ได้เพิ่ม/ซื้อเพิ่ม -> รวมมีทั้งหมดกี่...
-    // 2) sub_remove: มีอยู่เดิม - ขายไป/แตกไป/แจกไป -> เหลือกี่...
-    // 3) add_compare_more: A มี X, B มีมากกว่า A อยู่ Y -> B มีกี่...
-    // 4) sub_part_whole: มีทั้งหมด X เป็นชนิดแรก Y -> ที่เหลือเป็นชนิดที่สองกี่...
-    // 5) sub_compare_more: มีสิ่งแรก X มีสิ่งที่สอง Y -> มีสิ่งแรกมากกว่าสิ่งที่สองกี่...
-    // 6) sub_compare_less: มีสิ่งแรก X มีสิ่งที่สอง Y -> มีสิ่งที่สองน้อยกว่าสิ่งแรกกี่...
+    // Rich Pool of Primary Math Word Problems (Sheets 1 & 2)
     const PROBLEM_BANKS = {
       add_more: [
         { id: 'am1', unit: 'ดวง', tpl: (a, b) => `ฉันมีดาว ${a} ดวง เพื่อนให้มาเพิ่มอีก ${b} ดวง ฉันมีดาวทั้งหมดกี่ดวง` },
@@ -852,6 +969,57 @@
     const lastRoundTemplateIds = new Set();
     let lastRoundNumberPairs = new Set();
 
+    // Non-repeating state for Sheet 3 (Primary 1 Number Sense & Patterns)
+    const lastSheet3Signatures = {
+      q1: null,
+      q2: null,
+      q3: null,
+      q4: null,
+      q5: null,
+      q6: null,
+      q7: null,
+      q8: null,
+      orderAscToggle: false,
+      cmpLessToggle: false
+    };
+
+    const THAI_DIGITS = ['๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'];
+    const THAI_DIGIT_WORDS = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+
+    function toThaiNumerals(num) {
+      return String(num)
+        .split('')
+        .map(ch => (ch >= '0' && ch <= '9' ? THAI_DIGITS[Number(ch)] : ch))
+        .join('');
+    }
+
+    function numberToThaiWords(n) {
+      if (n === 0) return 'ศูนย์';
+      if (n === 100) return 'หนึ่งร้อย';
+      if (n < 10) return THAI_DIGIT_WORDS[n];
+
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+
+      let tensPart = '';
+      if (tens === 1) {
+        tensPart = 'สิบ';
+      } else if (tens === 2) {
+        tensPart = 'ยี่สิบ';
+      } else {
+        tensPart = `${THAI_DIGIT_WORDS[tens]}สิบ`;
+      }
+
+      let onesPart = '';
+      if (ones === 1) {
+        onesPart = 'เอ็ด';
+      } else if (ones > 1) {
+        onesPart = THAI_DIGIT_WORDS[ones];
+      }
+
+      return tensPart + onesPart;
+    }
+
     function shuffle(array) {
       const arr = [...array];
       for (let i = arr.length - 1; i > 0; i--) {
@@ -877,7 +1045,6 @@
         deckQueues[categoryKey] = [...shuffle(fresh), ...shuffle(fallback)];
       }
 
-      // Find first item in queue not used in previous round or current sheet
       let idx = deckQueues[categoryKey].findIndex(
         item => !lastRoundTemplateIds.has(item.id) && !usedInCurrentSheet.has(item.id)
       );
@@ -889,7 +1056,7 @@
       return picked;
     }
 
-    // Generate age-appropriate Primary 1-2 numbers (within 10..65) that never repeat previous sheet's pairs
+    // Generate age-appropriate Primary 1-2 numbers (within 10..68) that never repeat previous sheet's pairs
     function generateNumbers(opType, usedPairsCurrent) {
       for (let attempt = 0; attempt < 40; attempt++) {
         let a, b;
@@ -925,19 +1092,203 @@
             </div>
             <div class="line-art-box">${artHtml}</div>
           </div>
-
           <div class="work-lines">
             <div class="work-line"></div>
             <div class="work-line"></div>
             <div class="work-line"></div>
           </div>
-
           <div class="final-ans-row">
             <span>ตอบ</span>
             <span class="blank-line"></span>
           </div>
         </div>
       `;
+    }
+
+    // Helper to build a clean sequence for Primary 1 number patterns (steps of 1, 2, 5, 10 within 10..100)
+    function buildCleanSequence(length, step, dir) {
+      let candidates = [];
+      for (let start = 10; start <= 100; start++) {
+        const end = start + (length - 1) * step * dir;
+        if (end < 10 || end > 100) continue;
+        if (step === 2 && start % 2 !== 0) continue;
+        if (step === 5 && start % 5 !== 0) continue;
+        if (step === 10 && start % 10 !== 0) continue;
+        candidates.push(start);
+      }
+      const chosenStart = candidates[randInt(0, candidates.length - 1)];
+      return Array.from({ length }, (_, idx) => chosenStart + idx * step * dir);
+    }
+
+    // Generate the 8 Primary 1 Number Sense & Pattern problems modeled after the attached worksheet
+    function generateSheet3Problems() {
+      const usedNumbersThisSheet = new Set();
+
+      // 1. เลขไทย -> เขียนเป็นตัวหนังสือได้อย่างไร (e.g. "๙๘ เขียนเป็นตัวหนังสือได้อย่างไร")
+      let q1Num = 98;
+      for (let i = 0; i < 30; i++) {
+        const cand = randInt(21, 99);
+        if (cand % 10 !== 0 && cand !== lastSheet3Signatures.q1) {
+          q1Num = cand;
+          break;
+        }
+      }
+      lastSheet3Signatures.q1 = q1Num;
+      usedNumbersThisSheet.add(q1Num);
+      const q1Html = `${toThaiNumerals(q1Num)} เขียนเป็นตัวหนังสือได้อย่างไร`;
+
+      // 2. เปรียบเทียบจำนวนจากตัวหนังสือ -> เขียนเป็นตัวเลขและเครื่องหมายได้อย่างไร
+      const useLess = lastSheet3Signatures.cmpLessToggle;
+      lastSheet3Signatures.cmpLessToggle = !useLess;
+      const cmpWord = useLess ? 'น้อยกว่า' : 'มากกว่า';
+      let q2A = 75, q2B = 68;
+      for (let i = 0; i < 30; i++) {
+        const x = randInt(23, 98);
+        const y = randInt(22, 97);
+        if (Math.abs(x - y) < 4) continue;
+        const first = useLess ? Math.min(x, y) : Math.max(x, y);
+        const second = useLess ? Math.max(x, y) : Math.min(x, y);
+        const sig = `${first}-${cmpWord}-${second}`;
+        if (sig !== lastSheet3Signatures.q2 && !usedNumbersThisSheet.has(first)) {
+          q2A = first;
+          q2B = second;
+          lastSheet3Signatures.q2 = sig;
+          break;
+        }
+      }
+      usedNumbersThisSheet.add(q2A);
+      usedNumbersThisSheet.add(q2B);
+      const q2Html = `${numberToThaiWords(q2A)} ${cmpWord} ${numberToThaiWords(q2B)} &nbsp;เขียนเป็นตัวเลขและเครื่องหมายได้อย่างไร`;
+
+      // 3. รูปแบบการกระจายของจำนวนใด (e.g. "80 + 6" or "100 + 0 + 0")
+      let q3Num = 85;
+      for (let i = 0; i < 30; i++) {
+        const roll100 = randInt(1, 7) === 1;
+        const cand = roll100 ? 100 : randInt(21, 99);
+        if (cand !== lastSheet3Signatures.q3 && !usedNumbersThisSheet.has(cand)) {
+          q3Num = cand;
+          break;
+        }
+      }
+      lastSheet3Signatures.q3 = q3Num;
+      usedNumbersThisSheet.add(q3Num);
+      const expandedExpr = q3Num === 100
+        ? '100 + 0 + 0'
+        : `${Math.floor(q3Num / 10) * 10} + ${q3Num % 10}`;
+      const q3Html = `${expandedExpr} เป็นรูปแบบการกระจายของจำนวนใด`;
+
+      // 4. ตัวเลขที่หายไปในแบบรูป 6 จำนวน (หายไป 2 ตำแหน่ง พร้อมมีตัวเลขติดกันให้สังเกตระยะห่างได้ชัดเจน)
+      const stepPool = [1, 2, 5, 10];
+      const missingPairs = [
+        [1, 3],
+        [1, 4],
+        [2, 4],
+        [1, 2],
+        [2, 3]
+      ];
+      let q4Step = 2, q4Dir = 1, q4Seq = [], q4BlankPair = [1, 3];
+      for (let i = 0; i < 30; i++) {
+        const s = stepPool[randInt(0, stepPool.length - 1)];
+        const d = randInt(0, 1) === 0 ? 1 : -1;
+        const seq = buildCleanSequence(6, s, d);
+        const bp = missingPairs[randInt(0, missingPairs.length - 1)];
+        const sig = `${seq[0]}:${s}:${d}:${bp.join(',')}`;
+        if (sig !== lastSheet3Signatures.q4) {
+          q4Step = s;
+          q4Dir = d;
+          q4Seq = seq;
+          q4BlankPair = bp;
+          lastSheet3Signatures.q4 = sig;
+          break;
+        }
+      }
+      const q4FormattedSeq = q4Seq.map((val, idx) => {
+        if (q4BlankPair.includes(idx)) {
+          return '<span class="pattern-dots">............</span>';
+        }
+        return String(val);
+      }).join('&nbsp;&nbsp;&nbsp;');
+      const q4Html = `${q4FormattedSeq} &nbsp;&nbsp;ตัวเลขที่หายไปในแบบรูปคือจำนวนใด`;
+
+      // 5. แบบรูปของจำนวนที่ ( เพิ่มขึ้น , ลดลง ) ทีละเท่าไร (ใช้ระยะห่างคนละค่ากับข้อ 4 ไม่ให้ซ้ำซาก)
+      const otherSteps = stepPool.filter(s => s !== q4Step);
+      let q5Seq = [];
+      for (let i = 0; i < 30; i++) {
+        const s = otherSteps[randInt(0, otherSteps.length - 1)];
+        const d = randInt(0, 1) === 0 ? 1 : -1;
+        const seq = buildCleanSequence(5, s, d);
+        const sig = `${seq[0]}:${s}:${d}`;
+        if (sig !== lastSheet3Signatures.q5) {
+          q5Seq = seq;
+          lastSheet3Signatures.q5 = sig;
+          break;
+        }
+      }
+      const q5Html = `${q5Seq.join('&nbsp;&nbsp;&nbsp;')} เป็นแบบรูปของจำนวนที่ ( เพิ่มขึ้น , ลดลง ) ทีละเท่าไร`;
+
+      // 6. X สิบ กับ Y หน่วย คือข้อความแทนจำนวนใด
+      let q6Tens = 7, q6Ones = 0;
+      for (let i = 0; i < 30; i++) {
+        const t = randInt(2, 9);
+        const o = randInt(1, 4) === 1 ? 0 : randInt(1, 9);
+        const val = t * 10 + o;
+        if (val !== lastSheet3Signatures.q6 && !usedNumbersThisSheet.has(val)) {
+          q6Tens = t;
+          q6Ones = o;
+          lastSheet3Signatures.q6 = val;
+          usedNumbersThisSheet.add(val);
+          break;
+        }
+      }
+      const q6Html = `${q6Tens} สิบ กับ ${q6Ones} หน่วย &nbsp;คือข้อความแทนจำนวนใด`;
+
+      // 7. AB คือ จำนวนสองหลักที่มี [A หรือ B] อยู่หลักใด และมีค่าเท่าไร (เลขโดดสองหลักไม่ซ้ำกันเพื่อไม่ให้กำกวม)
+      let q7Num = 86, q7TargetDigit = 8;
+      for (let i = 0; i < 40; i++) {
+        const t = randInt(2, 9);
+        const o = randInt(0, 9);
+        if (t === o) continue;
+        const val = t * 10 + o;
+        const askTens = randInt(0, 1) === 0;
+        const target = askTens ? t : o;
+        const sig = `${val}:${target}`;
+        if (sig !== lastSheet3Signatures.q7 && !usedNumbersThisSheet.has(val)) {
+          q7Num = val;
+          q7TargetDigit = target;
+          lastSheet3Signatures.q7 = sig;
+          usedNumbersThisSheet.add(val);
+          break;
+        }
+      }
+      const q7Html = `${q7Num} คือ จำนวนสองหลักที่มี ${q7TargetDigit} อยู่หลักใด และมีค่าเท่าไร`;
+
+      // 8. เรียงลำดับจำนวน 5 จำนวน (จากมากไปหาน้อย / จากน้อยไปหามาก)
+      const orderAsc = lastSheet3Signatures.orderAscToggle;
+      lastSheet3Signatures.orderAscToggle = !orderAsc;
+      const orderPhrase = orderAsc
+        ? 'จงเรียงลำดับจำนวนจากน้อยไปหามาก'
+        : 'จงเรียงลำดับจำนวนจากมากไปหาน้อย';
+
+      let q8Arr = [62, 91, 54, 73, 100];
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const buckets = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5);
+        let nums = buckets.map(b => b * 10 + randInt(1, 9));
+        if (randInt(1, 3) === 1) {
+          nums[0] = 100;
+        }
+        nums = shuffle(nums);
+        const ascSorted = [...nums].sort((a, b) => a - b).join(',');
+        const descSorted = [...nums].sort((a, b) => b - a).join(',');
+        const curJoined = nums.join(',');
+        if (curJoined !== ascSorted && curJoined !== descSorted && curJoined !== lastSheet3Signatures.q8) {
+          q8Arr = nums;
+          lastSheet3Signatures.q8 = curJoined;
+          break;
+        }
+      }
+      const q8Html = `${q8Arr.join('&nbsp;&nbsp;&nbsp;')} &nbsp;&nbsp;&nbsp;${orderPhrase}`;
+
+      return [q1Html, q2Html, q3Html, q4Html, q5Html, q6Html, q7Html, q8Html];
     }
 
     function generateWorksheet() {
@@ -995,7 +1346,7 @@
       usedTemplatesNow.forEach(id => lastRoundTemplateIds.add(id));
       lastRoundNumberPairs = usedPairsNow;
 
-      // Render Part 1 (8 short problems)
+      // Render Sheet 1 Part 1 (8 short problems)
       const shortListEl = document.getElementById('shortProblemsList');
       shortListEl.innerHTML = shortItems.map(item => `
         <div class="short-problem-item">
@@ -1010,7 +1361,7 @@
         </div>
       `).join('');
 
-      // Render Part 2: #1 & #2 on Sheet 1, #3 to #6 on Sheet 2
+      // Render Sheet 1 Part 2 (#1 & #2) and Sheet 2 (#3 to #6)
       document.getElementById('sheet1LongProblems').innerHTML = longItems
         .slice(0, 2)
         .map(item => buildLongProblemHtml(item.num, item.text, item.art))
@@ -1020,6 +1371,18 @@
         .slice(2)
         .map(item => buildLongProblemHtml(item.num, item.text, item.art))
         .join('');
+
+      // Render Sheet 3 (8 number-sense, place-value, pattern & ordering problems)
+      const sheet3Items = generateSheet3Problems();
+      document.getElementById('sheet3ProblemsList').innerHTML = sheet3Items.map((htmlText, idx) => `
+        <div class="sheet3-problem-item">
+          <div class="problem-question">${idx + 1}. ${htmlText}</div>
+          <div class="sheet3-ans-row">
+            <span class="ans-underline-label">ตอบ</span>
+            <span class="blank-line sheet3-blank-ans"></span>
+          </div>
+        </div>
+      `).join('');
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -1039,7 +1402,6 @@
       });
 
       btnPrint.addEventListener('click', () => {
-        // Show helpful standalone instruction in case iframe sandbox blocks window.print()
         let isSandboxed = false;
         try {
           isSandboxed = window.self !== window.top;
