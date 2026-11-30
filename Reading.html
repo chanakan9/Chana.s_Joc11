@@ -13,33 +13,26 @@
       --primary-hover: #1d4ed8;
       --primary-soft: #eff6ff;
       --primary-border: #bfdbfe;
-
       --emerald: #059669;
       --emerald-soft: #ecfdf5;
       --emerald-border: #a7f3d0;
-
       --amber: #d97706;
       --amber-soft: #fffbeb;
       --amber-border: #fde68a;
-
       --danger: #dc2626;
       --danger-soft: #fef2f2;
       --danger-border: #fecaca;
-
       --ink: #0f172a;
       --ink-sub: #334155;
       --ink-muted: #64748b;
-
       --bg: #f3f6fc;
       --surface: #ffffff;
       --surface-muted: #f8fafc;
       --border: #e2e8f0;
-
       --radius-sm: 10px;
       --radius-md: 16px;
       --radius-lg: 22px;
       --radius-full: 9999px;
-
       --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
       --shadow-sm: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
       --shadow-md: 0 10px 24px -6px rgba(37, 99, 235, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
@@ -417,9 +410,7 @@
       color: #065f46;
     }
 
-    /* Adaptive Workspace Grid:
-       - On Mobile / Tablet / Narrow Canvas (<980px): Video sits right at the top above exercises so story switching is immediately visible!
-       - On Desktop (>=980px): Main exercise on left, Sticky Video Sidebar on right! */
+    /* Adaptive Workspace Grid */
     .workspace-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -593,7 +584,7 @@
       flex: 1 1 auto;
     }
 
-    /* Mode Navigation Segmented Bar (Prominent Top-Level Menu) */
+    /* Mode Navigation Segmented Bar */
     .view-modes {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -841,7 +832,7 @@
       margin-bottom: 14px;
     }
 
-    /* Unified Sentence Action Bar (Listen TTS + Speak Mic side-by-side!) */
+    /* Unified Sentence Action Bar (Listen TTS + Speak Mic side-by-side) */
     .sentence-action-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -912,6 +903,11 @@
       border: 1px solid var(--border);
     }
 
+    .recognition-result.is-listening {
+      background: #eff6ff;
+      border-color: var(--primary-border);
+    }
+
     .transcript-line {
       display: flex;
       flex-wrap: wrap;
@@ -945,6 +941,7 @@
       gap: 6px;
     }
 
+    .score-listening { color: var(--primary-hover); }
     .score-high { color: #15803d; }
     .score-medium { color: #b45309; }
     .score-low { color: #b91c1c; }
@@ -1214,7 +1211,6 @@
   </style>
 </head>
 <body>
-
   <div class="app-container">
     <!-- Hero Header -->
     <header class="app-header">
@@ -1285,8 +1281,7 @@
 
     <!-- Adaptive Two-Column / Auto-Stacking Workspace -->
     <div class="workspace-grid" id="workspaceGrid">
-
-      <!-- Original YouTube Video Panel (Directly updates embed start & end per selected story!) -->
+      <!-- Original YouTube Video Panel -->
       <aside class="video-column" aria-label="วิดีโอเสียงต้นฉบับประจำบทเรียน">
         <div class="video-card">
           <div class="video-card-header">
@@ -1316,7 +1311,6 @@
               <p class="video-desc-text" id="videoDescText">
                 ตัดเฉพาะช่วงของเรื่อง <strong>5. Christmas Time</strong> (นาทีที่ 2:06 ถึง 2:35) กดปุ่มเล่นในคลิปหรือปุ่มด้านล่างเพื่อฟังเสียงต้นฉบับได้เลย
               </p>
-
               <div class="video-btn-row">
                 <button type="button" class="btn btn-primary" id="btnPlayStoryVideo">
                   ▶️ เริ่มเล่นเรื่องนี้
@@ -1325,7 +1319,6 @@
                   ⏹️ รีเซ็ต / หยุด
                 </button>
               </div>
-
               <a id="youtubeDirectLink" href="https://www.youtube.com/watch?v=PS-xW-sbhoQ" target="_blank" rel="noopener" class="btn btn-outline" style="width: 100%;">
                 🔗 เปิดดูคลิปเต็มบน YouTube ↗
               </a>
@@ -1343,7 +1336,7 @@
               <div>
                 <h2 class="story-title en-font" id="currentStoryTitle">5. Christmas Time</h2>
                 <p class="story-hint">
-                  💡 แตะที่<strong>คำศัพท์แต่ละคำ</strong>เพื่อฟังเสียงแยกคำ หรือกดปุ่ม <strong>🔊 ฟังประโยค</strong> แล้วกด <strong>🎤 พูดใส่ไมค์</strong> เพื่อตรวจคำอ่าน
+                  💡 แตะที่<strong>คำศัพท์แต่ละคำ</strong>เพื่อฟังเสียงแยกคำ หรือกดปุ่ม <strong>🔊 ฟังประโยค</strong> แล้วกด <strong>🎤 พูดใส่ไมค์</strong> ค่อยๆ อ่านทีละคำได้ (เว้นจังหวะคิดคำได้นาน ไม่ตัดไว)
                 </p>
               </div>
               <div class="global-actions">
@@ -1388,14 +1381,16 @@
               <div class="full-mic-header">
                 <div>
                   <div style="font-size: 14.5px; font-weight: 700; color: var(--ink);">🎤 ทดสอบอ่านออกเสียงทั้งเรื่อง</div>
-                  <div style="font-size: 12.5px; color: var(--ink-muted);">กดปุ่มไมโครโฟน แล้วลองอ่านตั้งแต่ประโยคแรกจนจบเรื่อง</div>
+                  <div style="font-size: 12.5px; color: var(--ink-muted);">กดปุ่มไมโครโฟน แล้วค่อยๆ อ่านตั้งแต่ประโยคแรกจนจบเรื่อง (เว้นจังหวะหายใจได้สบายๆ แตะซ้ำเมื่ออ่านจบ)</div>
                 </div>
                 <button type="button" class="mic-button idle" id="btnFullMic">
                   <span>🎤</span>
                   <span id="fullMicText">เริ่มอ่านทั้งเรื่องผ่านไมค์</span>
                 </button>
               </div>
+
               <div class="mic-notice" id="fullMicNotice"></div>
+
               <div id="fullStoryResult" style="display: none;" class="recognition-result">
                 <div class="transcript-line">
                   <span>เสียงที่คุณอ่าน:</span>
@@ -1458,16 +1453,13 @@
       <div>
         <strong>คำแนะนำสำหรับมือถือ แท็บเล็ต iPad และคอมพิวเตอร์:</strong><br>
         • <strong>วิดีโอต้นฉบับแยกตามเรื่อง:</strong> เมื่อกดเลือกบทเรียนด้านบน วิดีโอจะตัดช่วงเวลาเริ่มต้น–สิ้นสุดให้ตรงกับเรื่องที่เลือกทันที (Christmas Time <code>2:06–2:35</code>, The Forest <code>3:37–4:08</code>, Play Outside <code>4:08–4:39</code>)<br>
-        • <strong>การใช้ไมโครโฟนและเสียงอ่าน:</strong> แนะนำให้เปิดผ่าน Safari (iPhone/iPad) หรือ Google Chrome (Android/คอมพิวเตอร์) เปิดสวิตช์เสียงข้างเครื่อง และกดอนุญาต (Allow) เมื่อเบราว์เซอร์ขอใช้ไมโครโฟน
+        • <strong>การใช้ไมโครโฟนและเสียงอ่าน:</strong> แนะนำให้เปิดผ่าน Safari (iPhone/iPad) หรือ Google Chrome (Android/คอมพิวเตอร์) เปิดสวิตช์เสียงข้างเครื่อง และกดอนุญาต (Allow) เมื่อเบราว์เซอร์ขอใช้ไมโครโฟน (ระบบฟังต่อเนื่องรอน้องๆ ค่อยๆ สะกดคำได้นานขึ้น ไม่ตัดกลางคัน)
       </div>
     </div>
   </div>
 
   <script>
     // Verified Story Passages & Exact Video Chapter Timestamps in PS-xW-sbhoQ (Total 5:08)
-    // - Story 5 (Christmas Time): 2:06 (126s) to 2:35 (155s)
-    // - Story 8 (The Forest): 3:37 (217s) to 4:08 (248s) [Chapter 7 I Love My Family runs 3:03-3:37]
-    // - Story 9 (Play Outside): 4:08 (248s) to 4:39 (279s)
     const YOUTUBE_VIDEO_ID = 'PS-xW-sbhoQ';
 
     const STORIES = [
@@ -1624,8 +1616,18 @@
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const isSpeechSupported = !!SpeechRecognition;
 
+    // Patient Kid-Friendly Speech Recognition State (prevents premature cutoff for 7-year-old learners)
     let recognition = null;
+    let isRecordingActive = false;
+    let manualOrTimerStopping = false;
     let activeRecSentenceIdx = null;
+    let finalizedChunks = [];
+    let currentSessionTranscript = '';
+    let silenceTimer = null;
+    let maxDurationTimer = null;
+    let restartTimer = null;
+    let stopFallbackTimer = null;
+
     let isStepAllPlaying = false;
     let isFullPlaying = false;
     let seqTimeout = null;
@@ -1711,6 +1713,7 @@
         youtubeIframeEl.src = buildYoutubeEmbedUrl(story, true, ytPlayToggle);
         return;
       }
+
       youtubeIframeEl.src = buildYoutubeEmbedUrl(story, false, false);
     }
 
@@ -1771,7 +1774,7 @@
       sentencesListEl.innerHTML = '';
       story.sentences.forEach((item, sIdx) => {
         const wordsHtml = item.en.split(' ').map(w => {
-          const clean = w.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, '');
+          const clean = w.replace(/[^a-zA-Z0-9'-]/g, '');
           return `<span class="clickable-word" role="button" tabindex="0" data-word="${clean}" title="แตะเพื่อฟังคำว่า ${clean}">${w}</span>`;
         }).join(' ');
 
@@ -1784,7 +1787,6 @@
           </div>
           <div class="sentence-en en-font">${wordsHtml}</div>
           <div class="sentence-th">${item.th}</div>
-
           <div class="sentence-action-bar">
             <button type="button" class="btn btn-primary play-sentence-btn" data-sidx="${sIdx}">
               🔊 ฟังประโยคนี้
@@ -1794,9 +1796,7 @@
               <span>พูดใส่ไมค์เพื่อตรวจ</span>
             </button>
           </div>
-
           <div class="mic-notice" id="mic-notice-${sIdx}"></div>
-
           <div class="recognition-result" id="rec-result-${sIdx}" style="display: none;">
             <div class="transcript-line">
               <span>เสียงที่คุณอ่าน:</span>
@@ -1938,7 +1938,7 @@
 
       currentQuestions.forEach((qItem, qIdx) => {
         const wordsHtml = qItem.q.split(' ').map(w => {
-          const clean = w.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, '');
+          const clean = w.replace(/[^a-zA-Z0-9'-]/g, '');
           return `<span class="clickable-word" role="button" tabindex="0" data-word="${clean}" title="แตะเพื่อฟังคำว่า ${clean}">${w}</span>`;
         }).join(' ');
 
@@ -1951,7 +1951,6 @@
           </div>
           <div class="sentence-en en-font">${wordsHtml}</div>
           <div class="sentence-th">${qItem.th}</div>
-
           <details class="qa-hint">
             <summary>💡 ดูแนวคำตอบภาษาอังกฤษ (กดเพื่อเปิด/ปิด)</summary>
             <div class="qa-hint-body">
@@ -1961,7 +1960,6 @@
               </button>
             </div>
           </details>
-
           <div class="sentence-action-bar">
             <button type="button" class="btn btn-primary play-qa-btn" data-qidx="${qIdx}">
               🔊 ฟังคำถาม (English)
@@ -1971,9 +1969,7 @@
               <span>พูดตอบเป็นภาษาอังกฤษ</span>
             </button>
           </div>
-
           <div class="mic-notice" id="qa-mic-notice-${qIdx}"></div>
-
           <div class="recognition-result" id="qa-result-${qIdx}" style="display: none;">
             <div class="transcript-line">
               <span>คำตอบที่คุณพูด:</span>
@@ -2052,11 +2048,9 @@
         if (onEndCallback) onEndCallback();
         return;
       }
-
       if (synth.speaking || synth.pending) {
         synth.cancel();
       }
-
       const utterance = new SpeechSynthesisUtterance(text);
       window._activeUtterance = utterance;
       utterance.rate = playbackSpeed;
@@ -2080,7 +2074,6 @@
         finished = true;
         if (onEndCallback) onEndCallback();
       };
-
       utterance.onend = done;
       utterance.onerror = done;
       synth.speak(utterance);
@@ -2108,7 +2101,6 @@
       const story = STORIES[currentStoryIndex];
       const card = document.getElementById(`sentence-card-${sIdx}`);
       if (card) card.classList.add('is-playing');
-
       speakText(story.sentences[sIdx].en, () => {
         if (card) card.classList.remove('is-playing');
       });
@@ -2120,14 +2112,12 @@
         stopSpeaking();
         return;
       }
-
       document.querySelectorAll('.sentence-card.is-playing').forEach(c => c.classList.remove('is-playing'));
       const card = document.getElementById(`sentence-card-${startIndex}`);
       if (card) {
         card.classList.add('is-playing');
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-
       speakText(story.sentences[startIndex].en, () => {
         if (!isStepAllPlaying) return;
         seqTimeout = setTimeout(() => {
@@ -2155,7 +2145,6 @@
         stopSpeaking();
         return;
       }
-
       highlightFullSpan(sIdx);
       speakText(story.sentences[sIdx].en, () => {
         if (!isFullPlaying) return;
@@ -2185,7 +2174,130 @@
       }
     }
 
-    // Speech Recognition (Microphone Check)
+    function clearAllMicTimers() {
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if (maxDurationTimer) { clearTimeout(maxDurationTimer); maxDurationTimer = null; }
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      if (stopFallbackTimer) { clearTimeout(stopFallbackTimer); stopFallbackTimer = null; }
+    }
+
+    function getCombinedTranscript() {
+      const parts = [...finalizedChunks];
+      if (currentSessionTranscript.trim()) {
+        parts.push(currentSessionTranscript.trim());
+      }
+      return parts.join(' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function updateLiveRecordingPreview(targetIdx, liveText) {
+      const displayTranscript = liveText
+        ? `"${liveText}"`
+        : 'กำลังรอฟังเสียงพูด... น้องค่อยๆ อ่านได้เลยครับ';
+
+      if (targetIdx === 'full') {
+        fullStoryResult.style.display = 'block';
+        fullStoryResult.classList.add('is-listening');
+        fullTranscriptText.textContent = displayTranscript;
+        fullScoreText.className = 'accuracy-score score-listening';
+        fullScoreText.textContent = '🎙️ กำลังฟังต่อเนื่อง... เว้นจังหวะหายใจระหว่างประโยคได้ ไม่ตัดไว';
+        fullEncouragement.textContent = 'เมื่ออ่านจบเรื่องแล้ว แตะปุ่มสีแดงเพื่อตรวจคะแนนได้เลยครับ';
+        fullWordBreakdown.innerHTML = '';
+      } else if (typeof targetIdx === 'string' && targetIdx.startsWith('qa-')) {
+        const qIdx = targetIdx.split('-')[1];
+        const resBox = document.getElementById(`qa-result-${qIdx}`);
+        const transEl = document.getElementById(`qa-trans-${qIdx}`);
+        const scoreEl = document.getElementById(`qa-score-${qIdx}`);
+        const cheerEl = document.getElementById(`qa-encouragement-${qIdx}`);
+        if (resBox) {
+          resBox.style.display = 'block';
+          resBox.classList.add('is-listening');
+        }
+        if (transEl) transEl.textContent = displayTranscript;
+        if (scoreEl) {
+          scoreEl.className = 'accuracy-score score-listening';
+          scoreEl.textContent = '🎙️ กำลังฟังคำตอบต่อเนื่อง... ค่อยๆ พูดได้เลยครับ';
+        }
+        if (cheerEl) cheerEl.textContent = 'แตะปุ่มสีแดงเมื่อพูดจบ';
+      } else {
+        const resContainer = document.getElementById(`rec-result-${targetIdx}`);
+        const transText = document.getElementById(`trans-text-${targetIdx}`);
+        const scoreText = document.getElementById(`score-text-${targetIdx}`);
+        const encouragement = document.getElementById(`encouragement-${targetIdx}`);
+        const breakdown = document.getElementById(`breakdown-${targetIdx}`);
+        if (resContainer) {
+          resContainer.style.display = 'block';
+          resContainer.classList.add('is-listening');
+        }
+        if (transText) transText.textContent = displayTranscript;
+        if (scoreText) {
+          scoreText.className = 'accuracy-score score-listening';
+          scoreText.textContent = '🎙️ กำลังฟังต่อเนื่อง... เว้นจังหวะสะกดคำได้นาน ไม่ตัดไว';
+        }
+        if (encouragement) encouragement.textContent = 'แตะปุ่มสีแดงเมื่ออ่านจบประโยค';
+        if (breakdown) breakdown.innerHTML = '';
+      }
+    }
+
+    function hideLiveRecordingPreview(targetIdx) {
+      if (targetIdx === 'full') {
+        fullStoryResult.classList.remove('is-listening');
+        fullStoryResult.style.display = 'none';
+      } else if (typeof targetIdx === 'string' && targetIdx.startsWith('qa-')) {
+        const qIdx = targetIdx.split('-')[1];
+        const resBox = document.getElementById(`qa-result-${qIdx}`);
+        if (resBox) {
+          resBox.classList.remove('is-listening');
+          resBox.style.display = 'none';
+        }
+      } else if (targetIdx !== null && targetIdx !== undefined) {
+        const resContainer = document.getElementById(`rec-result-${targetIdx}`);
+        if (resContainer) {
+          resContainer.classList.remove('is-listening');
+          resContainer.style.display = 'none';
+        }
+      }
+    }
+
+    function resetMicButtonsUI() {
+      document.querySelectorAll('.mic-sentence-btn').forEach(btn => {
+        btn.className = 'mic-button idle mic-sentence-btn';
+        btn.innerHTML = '<span>🎤</span><span>พูดใส่ไมค์เพื่อตรวจ</span>';
+      });
+      document.querySelectorAll('.qa-mic-btn').forEach(btn => {
+        btn.className = 'mic-button idle qa-mic-btn';
+        btn.innerHTML = '<span>🎤</span><span>พูดตอบเป็นภาษาอังกฤษ</span>';
+      });
+      btnFullMic.className = 'mic-button idle';
+      fullMicText.textContent = 'เริ่มอ่านทั้งเรื่องผ่านไมค์';
+    }
+
+    function isTargetFullyRead(targetIdx, combinedTranscript) {
+      const story = STORIES[currentStoryIndex];
+      let targetWords = [];
+      if (targetIdx === 'full') {
+        targetWords = story.sentences.map(s => s.en).join(' ').split(/\s+/).map(cleanWord).filter(Boolean);
+      } else if (typeof targetIdx === 'number') {
+        targetWords = story.sentences[targetIdx].en.split(/\s+/).map(cleanWord).filter(Boolean);
+      } else {
+        return false;
+      }
+      if (targetWords.length === 0) return false;
+
+      const spokenWords = combinedTranscript.split(/\s+/).map(cleanWord).filter(Boolean);
+      if (spokenWords.length < targetWords.length) return false;
+
+      const lastTarget = targetWords[targetWords.length - 1];
+      const recentSpoken = spokenWords.slice(-3);
+      if (!recentSpoken.includes(lastTarget)) return false;
+
+      let matched = 0;
+      targetWords.forEach(tw => {
+        if (spokenWords.includes(tw)) matched++;
+      });
+      return (matched / targetWords.length) >= 0.9;
+    }
+
+    // Speech Recognition (Patient Continuous Microphone Check for 7-year-old kids)
     function toggleRecordingSentence(targetIdx, buttonEl) {
       showMicNotice(targetIdx, '');
 
@@ -2197,8 +2309,9 @@
         return;
       }
 
-      if (activeRecSentenceIdx === targetIdx) {
-        stopRecording();
+      // Tapping the same active mic button finishes recording and evaluates what the child read
+      if (isRecordingActive && activeRecSentenceIdx === targetIdx) {
+        finishRecordingAndEvaluate();
         return;
       }
 
@@ -2208,83 +2321,221 @@
     }
 
     function startRecording(targetIdx, buttonEl) {
-      try {
-        recognition = new SpeechRecognition();
-        recognition.lang = selectedAccent;
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
+      clearAllMicTimers();
+      isRecordingActive = true;
+      manualOrTimerStopping = false;
+      activeRecSentenceIdx = targetIdx;
+      finalizedChunks = [];
+      currentSessionTranscript = '';
 
-        activeRecSentenceIdx = targetIdx;
+      const isFull = targetIdx === 'full';
+      const isQa = typeof targetIdx === 'string' && targetIdx.startsWith('qa-');
 
-        if (targetIdx === 'full') {
-          buttonEl.className = 'mic-button recording';
-          fullMicText.textContent = 'กำลังฟัง... พูดได้เลย (แตะเพื่อหยุด)';
-        } else if (typeof targetIdx === 'string' && targetIdx.startsWith('qa-')) {
-          buttonEl.className = 'mic-button recording qa-mic-btn';
-          buttonEl.innerHTML = '<span>🔴</span><span>กำลังฟังคำตอบ (English)...</span>';
-        } else {
-          buttonEl.className = 'mic-button recording mic-sentence-btn';
-          buttonEl.innerHTML = '<span>🔴</span><span>กำลังฟัง... พูดได้เลย</span>';
+      // Generous kid-friendly durations so 7-year-olds have plenty of time to think & sound out words:
+      // - 15s initial wait before starting to speak
+      // - 8.5s pause allowed between words in sentence mode / 12s pause allowed in full-story mode
+      // - 90s max per sentence / 240s (4 mins) max for full story
+      const initialWaitMs = 15000;
+      const midSpeechPauseMs = isFull ? 12000 : (isQa ? 8000 : 8500);
+      const completedPauseMs = isFull ? 4500 : 3500;
+      const maxDurationMs = isFull ? 240000 : 90000;
+
+      if (isFull) {
+        buttonEl.className = 'mic-button recording';
+        fullMicText.textContent = 'กำลังฟังต่อเนื่อง... แตะเมื่ออ่านจบ';
+      } else if (isQa) {
+        buttonEl.className = 'mic-button recording qa-mic-btn';
+        buttonEl.innerHTML = '<span>🔴</span><span>กำลังฟัง... แตะเมื่อพูดจบ</span>';
+      } else {
+        buttonEl.className = 'mic-button recording mic-sentence-btn';
+        buttonEl.innerHTML = '<span>🔴</span><span>กำลังฟัง... แตะเมื่ออ่านจบ</span>';
+      }
+
+      updateLiveRecordingPreview(targetIdx, '');
+
+      const resetSilenceTimer = (ms) => {
+        if (silenceTimer) clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(() => {
+          if (isRecordingActive && !manualOrTimerStopping) {
+            finishRecordingAndEvaluate();
+          }
+        }, ms);
+      };
+
+      resetSilenceTimer(initialWaitMs);
+
+      maxDurationTimer = setTimeout(() => {
+        if (isRecordingActive && !manualOrTimerStopping) {
+          finishRecordingAndEvaluate();
         }
+      }, maxDurationMs);
 
-        recognition.onresult = (event) => {
-          const transcript = event.results[0][0].transcript;
-          if (targetIdx === 'full') {
-            evaluateFullStory(transcript);
-          } else if (typeof targetIdx === 'string' && targetIdx.startsWith('qa-')) {
-            const qIdx = parseInt(targetIdx.split('-')[1], 10);
-            evaluateQaAnswer(qIdx, transcript);
+      const spawnRecognitionInstance = () => {
+        if (!isRecordingActive || manualOrTimerStopping) return;
+
+        try {
+          const rec = new SpeechRecognition();
+          recognition = rec;
+          rec.lang = selectedAccent;
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+
+          rec.onspeechstart = () => {
+            if (!isRecordingActive || manualOrTimerStopping) return;
+            resetSilenceTimer(midSpeechPauseMs);
+          };
+
+          rec.onresult = (event) => {
+            if (!isRecordingActive) return;
+
+            let built = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const piece = (event.results[i][0].transcript || '').trim();
+              if (!piece) continue;
+              // Guard against mobile browsers that emit cumulative phrases in continuous mode
+              if (built && piece.length > built.length && piece.toLowerCase().startsWith(built.toLowerCase() + ' ')) {
+                built = piece;
+              } else {
+                built = built ? `${built} ${piece}` : piece;
+              }
+            }
+
+            currentSessionTranscript = built;
+            const combined = getCombinedTranscript();
+
+            if (!manualOrTimerStopping) {
+              updateLiveRecordingPreview(targetIdx, combined);
+              if (!isQa && isTargetFullyRead(targetIdx, combined)) {
+                resetSilenceTimer(completedPauseMs);
+              } else {
+                resetSilenceTimer(midSpeechPauseMs);
+              }
+            }
+          };
+
+          rec.onerror = (event) => {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+              stopRecording();
+              showMicNotice(
+                targetIdx,
+                '⚠️ กรุณากดอนุญาตให้เข้าถึงไมโครโฟน (Allow Microphone) ในแถบตั้งค่าของเบราว์เซอร์เพื่อทดสอบพูดครับ'
+              );
+            }
+            // For 'no-speech' while the child is still pausing to think, allow onend to seamlessly resume listening
+          };
+
+          rec.onend = () => {
+            if (recognition === rec) {
+              recognition = null;
+            }
+            if (!isRecordingActive) return;
+
+            if (manualOrTimerStopping) {
+              finalizeEvaluationNow();
+              return;
+            }
+
+            // Browser ended recognition early during a child's pause — save spoken words and keep listening!
+            if (currentSessionTranscript.trim()) {
+              finalizedChunks.push(currentSessionTranscript.trim());
+              currentSessionTranscript = '';
+            }
+
+            restartTimer = setTimeout(() => {
+              if (isRecordingActive && !manualOrTimerStopping) {
+                spawnRecognitionInstance();
+              }
+            }, 80);
+          };
+
+          rec.start();
+        } catch (err) {
+          if (getCombinedTranscript()) {
+            finalizeEvaluationNow();
           } else {
-            evaluateSentence(targetIdx, transcript);
+            stopRecording();
+            showMicNotice(targetIdx, '⚠️ ไม่สามารถเริ่มไมโครโฟนได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ');
           }
-        };
+        }
+      };
 
-        recognition.onerror = (event) => {
-          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-            showMicNotice(
-              targetIdx,
-              '⚠️ กรุณากดอนุญาตให้เข้าถึงไมโครโฟน (Allow Microphone) ในแถบตั้งค่าของเบราว์เซอร์เพื่อทดสอบพูดครับ'
-            );
-          } else if (event.error === 'no-speech') {
-            showMicNotice(
-              targetIdx,
-              '💡 ยังไม่ได้ยินเสียงพูดเลยครับ ลองกดไมค์แล้วพูดใกล้ๆ อีกครั้งนะครับ'
-            );
-          }
-          stopRecording();
-        };
+      spawnRecognitionInstance();
+    }
 
-        recognition.onend = () => {
-          stopRecording();
-        };
+    function finishRecordingAndEvaluate() {
+      if (!isRecordingActive) return;
+      manualOrTimerStopping = true;
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if (maxDurationTimer) { clearTimeout(maxDurationTimer); maxDurationTimer = null; }
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
 
-        recognition.start();
-      } catch (err) {
-        showMicNotice(targetIdx, '⚠️ ไม่สามารถเริ่มไมโครโฟนได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ');
-        stopRecording();
+      if (recognition) {
+        try {
+          recognition.stop();
+          stopFallbackTimer = setTimeout(() => {
+            finalizeEvaluationNow();
+          }, 600);
+          return;
+        } catch (e) {}
+      }
+      finalizeEvaluationNow();
+    }
+
+    function finalizeEvaluationNow() {
+      if (!isRecordingActive) return;
+      const targetIdx = activeRecSentenceIdx;
+      const finalTranscript = getCombinedTranscript();
+
+      clearAllMicTimers();
+      isRecordingActive = false;
+      manualOrTimerStopping = false;
+      activeRecSentenceIdx = null;
+      recognition = null;
+      resetMicButtonsUI();
+
+      if (!finalTranscript) {
+        hideLiveRecordingPreview(targetIdx);
+        showMicNotice(
+          targetIdx,
+          '💡 ยังไม่ได้ยินเสียงพูดเลยครับ ลองกดไมค์แล้วพูดใกล้ๆ อีกครั้งนะครับ'
+        );
+        return;
+      }
+
+      if (targetIdx === 'full') {
+        fullStoryResult.classList.remove('is-listening');
+        evaluateFullStory(finalTranscript);
+      } else if (typeof targetIdx === 'string' && targetIdx.startsWith('qa-')) {
+        const qIdx = parseInt(targetIdx.split('-')[1], 10);
+        const resBox = document.getElementById(`qa-result-${qIdx}`);
+        if (resBox) resBox.classList.remove('is-listening');
+        evaluateQaAnswer(qIdx, finalTranscript);
+      } else {
+        const resContainer = document.getElementById(`rec-result-${targetIdx}`);
+        if (resContainer) resContainer.classList.remove('is-listening');
+        evaluateSentence(targetIdx, finalTranscript);
       }
     }
 
+    // Immediate cancel (when switching tabs/stories)
     function stopRecording() {
+      const prevTarget = activeRecSentenceIdx;
+      const wasActive = isRecordingActive;
+      clearAllMicTimers();
+      isRecordingActive = false;
+      manualOrTimerStopping = true;
+      activeRecSentenceIdx = null;
+
       if (recognition) {
-        try { recognition.stop(); } catch (e) {}
+        try { recognition.abort(); } catch (e) {}
         recognition = null;
       }
 
-      document.querySelectorAll('.mic-sentence-btn').forEach(btn => {
-        btn.className = 'mic-button idle mic-sentence-btn';
-        btn.innerHTML = '<span>🎤</span><span>พูดใส่ไมค์เพื่อตรวจ</span>';
-      });
-
-      document.querySelectorAll('.qa-mic-btn').forEach(btn => {
-        btn.className = 'mic-button idle qa-mic-btn';
-        btn.innerHTML = '<span>🎤</span><span>พูดตอบเป็นภาษาอังกฤษ</span>';
-      });
-
-      btnFullMic.className = 'mic-button idle';
-      fullMicText.textContent = 'เริ่มอ่านทั้งเรื่องผ่านไมค์';
-      activeRecSentenceIdx = null;
+      resetMicButtonsUI();
+      if (wasActive && prevTarget !== null) {
+        hideLiveRecordingPreview(prevTarget);
+      }
     }
 
     function evaluateQaAnswer(qIdx, transcript) {
@@ -2376,7 +2627,6 @@
       } else if (gradingStrictness === 'normal' && rawPercent >= 70) {
         finalScore = 100;
       }
-
       finalScore = Math.round(finalScore);
 
       const resContainer = document.getElementById(`rec-result-${sIdx}`);
@@ -2439,7 +2689,6 @@
       } else if (gradingStrictness === 'normal' && rawPercent >= 65) {
         finalScore = 100;
       }
-
       finalScore = Math.round(finalScore);
 
       fullStoryResult.style.display = 'block';
@@ -2463,6 +2712,7 @@
 
     function resetFullRecordingUI() {
       showMicNotice('full', '');
+      fullStoryResult.classList.remove('is-listening');
       fullStoryResult.style.display = 'none';
       fullTranscriptText.textContent = '-';
       fullScoreText.textContent = 'คะแนนความถูกต้อง: 0%';
