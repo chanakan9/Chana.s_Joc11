@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบสร้างใบงานเตรียมสอบ ป.1 (พร้อมปริ้น)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --ink-worksheet: #111827;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --shadow-page: 0 10px 28px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* ---------- Control bar (screen only) ---------- */
+    .control-bar-wrap {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .control-bar {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 12px 20px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand-info h1 {
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(17px, 2.4vw, 21px);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .brand-info p { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+    .control-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      font-family: 'Prompt', sans-serif;
+      font-size: 14.5px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+      touch-action: manipulation;
+    }
+    .btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-print { background: #fff; color: var(--ink); border-color: #94a3b8; }
+    .btn-print:hover { border-color: var(--ink); background: #f8fafc; }
+
+    .answer-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      min-height: 44px;
+      padding: 0 4px;
+    }
+    .answer-toggle input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+    /* Subject menu, grouped by exam day */
+    .subject-menu {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .day-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .day-label {
+      font-family: 'Prompt', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      width: 92px;
+      flex-shrink: 0;
+    }
+    .chip {
+      font-family: 'Sarabun', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: #64748b; }
+    .chip:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chip:disabled { color: #94a3b8; border-style: dashed; cursor: not-allowed; background: #f8fafc; }
+
+    .exam-info {
+      max-width: 900px;
+      margin: 12px auto 0;
+      padding: 0 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .exam-info strong { color: var(--ink); }
+
+    .print-helper-note { max-width: 900px; margin: 10px auto 0; padding: 0 20px; }
+    .print-helper-inner {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 13.5px;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: none;
+    }
+    .print-helper-inner.visible { display: block; }
+
+    /* ---------- Worksheet pages ---------- */
+    .sheets-workspace {
+      max-width: 860px;
+      margin: 18px auto 48px;
+      padding: 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .worksheet-page {
+      background: #fff;
+      color: var(--ink-worksheet);
+      width: 100%;
+      max-width: 210mm;
+      min-height: 285mm;
+      margin: 0 auto;
+      padding: clamp(14px, 3vw, 24px);
+      border-radius: 8px;
+      box-shadow: var(--shadow-page);
+      display: flex;
+      flex-direction: column;
+      transition: opacity 0.18s ease;
+      position: relative;
+    }
+    .worksheet-page.refreshing { opacity: 0.55; }
+
+    .answer-page { outline: 3px solid #fbbf24; outline-offset: -3px; }
+    .answer-page-tag {
+      position: absolute;
+      top: 8px;
+      right: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #92400e;
+      background: #fef3c7;
+      border-radius: 6px;
+      padding: 1px 8px;
+    }
+
+    .sheet-dashed-frame {
+      border: 2px dashed #1e293b;
+      border-radius: 20px;
+      padding: clamp(16px, 3vw, 26px) clamp(16px, 3.2vw, 28px) 28px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .section-banner-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .section-banner {
+      background: #111827;
+      color: #fff;
+      font-family: 'Prompt', sans-serif;
+      font-size: clamp(14px, 1.9vw, 16.5px);
+      font-weight: 700;
+      padding: 5px 20px;
+      border-radius: 8px;
+      border: 2px solid #111827;
+      text-align: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .star-deco { width: 21px; height: 21px; flex-shrink: 0; }
+
+    .page-number-badge {
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fff;
+      border: 2px solid #1e293b;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Prompt', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .blank-line { border-bottom: 1.5px solid #111827; display: inline-block; height: 1.15em; }
+
+    /* ---------- Math (คณิตศาสตร์พื้นฐาน) original layout ---------- */
+    .short-problems-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+    .short-problem-item { display: flex; flex-direction: column; gap: 6px; }
+    .problem-question { font-size: clamp(14.5px, 1.8vw, 16px); font-weight: 600; line-height: 1.42; color: #111827; }
+    .short-answer-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: nowrap;
+      gap: 8px;
+      padding-left: clamp(8px, 1.8vw, 16px);
+      font-size: clamp(14px, 1.75vw, 15.5px);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    @media screen and (max-width: 520px) {
+      .short-answer-line { flex-wrap: wrap; white-space: normal; }
+    }
+    .blank-equation { flex: 1 1 140px; min-width: 90px; }
+    .blank-short-ans { width: 90px; flex: 0 0 90px; }
+    .sheet1-long-problems { display: flex; flex-direction: column; gap: 18px; }
+    .long-problem-block { display: flex; flex-direction: column; gap: 8px; }
+    .long-problem-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .long-problem-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+    .equation-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding-left: clamp(8px, 1.8vw, 16px);
+      font-size: clamp(14px, 1.75vw, 15.5px);
+      font-weight: 600;
+    }
+    .equation-row .blank-line { flex: 1; max-width: 360px; }
+    .method-label {
+      font-size: clamp(14.5px, 1.8vw, 16px);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .line-art-box { width: clamp(64px, 11vw, 84px); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .line-art-box svg { width: 100%; height: auto; }
+    .work-lines { display: flex; flex-direction: column; gap: 22px; margin-top: 4px; margin-bottom: 6px; }
+    .work-line { width: 100%; border-bottom: 1.4px solid #1e293b; height: 6px; }
+    .final-ans-row { display: flex; align-items: baseline; gap: 10px; font-size: clamp(14.5px, 1.8vw, 16px); font-weight: 600; }
+    .final-ans-row .blank-line { width: 220px; max-width: 65%; }
+    .page2-problems { display: flex; flex-direction: column; gap: 20px; }
+    .sheet3-inner-wrap { flex: 1; display: flex; flex-direction: column; }
+    .sheet3-problems-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 6px;
+      margin-bottom: 8px;
+    }
+    .sheet3-problem-item { display: flex; flex-direction: column; gap: 10px; }
+    .sheet3-ans-row { display: flex; align-items: baseline; gap: 10px; font-size: clamp(14.5px, 1.8vw, 16px); font-weight: 600; }
+    .ans-underline-label { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; flex-shrink: 0; }
+    .sheet3-blank-ans { flex: 1; max-width: 520px; }
+    .pattern-dots { display: inline-block; letter-spacing: 1px; margin: 0 4px; font-weight: 500; }
+    .coloring-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 10px; }
+
+    /* ---------- Generic worksheet layout (all other subjects) ---------- */
+    .gen-body {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 0;
+    }
+    .ws-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      padding-bottom: 6px;
+      border-bottom: 1.5px solid #111827;
+    }
+    .ws-title { font-family: 'Prompt', sans-serif; font-size: 17px; font-weight: 700; }
+    .ws-topic { font-weight: 500; font-size: 14.5px; }
+    .ws-name { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+
+    .sec { display: flex; flex-direction: column; gap: 7px; flex: 1 1 auto; }
+    .sec > .items, .sec > .calc-grid, .sec > .clock-grid { flex: 1 1 auto; align-content: space-evenly; }
+    .sec-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .sec-tag {
+      background: #111827;
+      color: #fff;
+      font-family: 'Prompt', sans-serif;
+      font-size: 14.5px;
+      font-weight: 700;
+      padding: 1px 12px;
+      border-radius: 7px;
+      flex-shrink: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sec-inst { font-size: 16px; font-weight: 700; line-height: 1.4; }
+
+    .items { display: grid; grid-template-columns: 1fr; gap: 7px 22px; padding-left: 4px; }
+    .items.cols-2 { grid-template-columns: 1fr 1fr; }
+    .it { font-size: 16px; font-weight: 600; line-height: 1.45; }
+    .it.row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .it .q { display: block; }
+    .opts { display: flex; flex-wrap: wrap; gap: 2px 26px; padding-left: 22px; font-weight: 500; }
+    .paren { font-weight: 500; white-space: nowrap; }
+    .blank {
+      display: inline-block;
+      border-bottom: 1.5px solid #111827;
+      min-width: 110px;
+      height: 1.15em;
+      vertical-align: baseline;
+      margin: 0 4px;
+    }
+    .blank.sm { min-width: 56px; }
+    .blank.lg { min-width: 220px; }
+    .ansline { display: flex; align-items: baseline; gap: 8px; padding-left: 22px; margin-top: 2px; }
+    .ansline .u { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .ansline .blank { flex: 1; max-width: 420px; }
+    .tfbox { font-weight: 500; white-space: pre; flex-shrink: 0; }
+    .it.tf { display: flex; align-items: baseline; gap: 10px; justify-content: flex-start; }
+
+    .bank {
+      border: 2px solid #111827;
+      border-radius: 12px;
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 22px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .rule-box {
+      border: 1.5px solid #111827;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 15px;
+      line-height: 1.5;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px 18px;
+    }
+    .rule-box b { font-weight: 700; }
+    .scene {
+      border: 2px solid #111827;
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 26px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .scene .obj { display: flex; flex-direction: column; align-items: center; }
+    .scene .emo { font-size: 26px; line-height: 1.2; letter-spacing: 2px; }
+    .letters { letter-spacing: 6px; font-family: 'Prompt', sans-serif; font-weight: 600; }
+    .hz { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; font-size: 21px; font-weight: 600; }
+
+    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; padding-left: 4px; }
+    .group-row { display: flex; flex-direction: column; gap: 4px; font-size: 16px; font-weight: 600; }
+    .group-row .sub { padding-left: 26px; font-weight: 500; }
+    .clock-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; }
+    .clock-item { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; }
+    .clock-item svg { width: 92px; height: 92px; flex-shrink: 0; }
+
+    /* Answer key page */
+    .ans-body { column-count: 2; column-gap: 26px; font-size: 14px; line-height: 1.5; }
+    .ans-sec { break-inside: avoid; margin-bottom: 10px; }
+    .ans-sec h3 { font-family: 'Prompt', sans-serif; font-size: 14.5px; font-weight: 700; border-bottom: 1px solid #94a3b8; margin-bottom: 3px; }
+    .ans-sec ol { list-style: none; }
+
+    .empty-state {
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .control-actions { width: 100%; }
+      .control-actions .btn { flex: 1 1 auto; }
+      .day-label { width: 100%; }
+      .items.cols-2, .calc-grid, .clock-grid, .rule-box { grid-template-columns: 1fr; }
+      .ans-body { column-count: 1; }
+    }
+
+    /* ---------- Exact A4 print ---------- */
+    @page { size: 210mm 297mm; margin: 0; }
+
+    @media print {
+      html, body {
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 210mm !important;
+        min-height: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .control-bar-wrap, .print-helper-note, .exam-info, .answer-page-tag { display: none !important; }
+      body.hide-answers .answer-page { display: none !important; }
+      .answer-page { outline: none !important; }
+
+      .sheets-workspace {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        width: 210mm !important;
+        gap: 0 !important;
+        display: block !important;
+      }
+
+      .worksheet-page {
+        display: flex !important;
+        flex-direction: column !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 7mm 8mm 9mm !important;
+        width: 210mm !important;
+        max-width: none !important;
+        height: 296mm !important;
+        min-height: 0 !important;
+        max-height: 296mm !important;
+        overflow: hidden !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        break-after: auto !important;
+      }
+      .worksheet-page + .worksheet-page {
+        break-before: page !important;
+        page-break-before: always !important;
+      }
+
+      .sheet-dashed-frame {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        height: 100% !important;
+        padding: 6mm 7mm 8mm !important;
+        justify-content: space-between !important;
+        overflow: hidden !important;
+      }
+      .sheet-dashed-frame > div:first-child {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 0;
+      }
+
+      .section-banner-row { margin-bottom: 3mm !important; }
+      .section-banner { font-size: 17px !important; padding: 3px 16px !important; }
+      .star-deco { width: 18px !important; height: 18px !important; }
+      .short-problems-list { gap: 2.4mm !important; margin-bottom: 3mm !important; }
+      .short-problem-item { gap: 1.2mm !important; }
+      .problem-question { font-size: 16.5px !important; line-height: 1.35 !important; }
+      .short-answer-line {
+        font-size: 16.5px !important;
+        line-height: 1.3 !important;
+        flex-wrap: nowrap !important;
+        white-space: nowrap !important;
+        gap: 6px !important;
+      }
+      .blank-equation { flex: 1 1 120px !important; min-width: 80px !important; }
+      .blank-short-ans { width: 80px !important; flex: 0 0 80px !important; }
+      .sheet1-long-problems { gap: 6mm !important; }
+      .equation-row, .method-label, .final-ans-row, .sheet3-ans-row { font-size: 16.5px !important; line-height: 1.3 !important; }
+      .long-problem-block, .long-problem-left { gap: 2mm !important; }
+      .line-art-box { width: 70px !important; }
+      .work-lines { gap: 6.5mm !important; margin-top: 1.5mm !important; margin-bottom: 2mm !important; }
+      .work-line { height: 4px !important; }
+      .page2-problems { gap: 4mm !important; }
+      .sheet3-problems-list { gap: 4mm !important; margin-top: 2mm !important; margin-bottom: 2mm !important; }
+      .sheet3-problem-item { gap: 3.5mm !important; }
+      .sheet3-blank-ans { max-width: 130mm !important; }
+      .coloring-footer { margin-top: 2mm !important; }
+      .coloring-footer svg:first-child { width: 70px !important; height: 34px !important; }
+      .coloring-footer svg:last-child { width: 115px !important; height: 51px !important; }
+      .page-number-badge { bottom: 2mm !important; }
+      .items.cols-2, .calc-grid, .clock-grid, .rule-box { grid-template-columns: 1fr 1fr !important; }
+      .ans-body { column-count: 2 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="control-bar-wrap">
+    <div class="control-bar">
+      <div class="brand-info">
+        <h1>📝 ใบงานเตรียมสอบกลางภาค 2/2569 · ป.1</h1>
+        <p>เลือกวิชา กดรับโจทย์ใหม่ได้ไม่ซ้ำเดิม แล้วสั่งปริ้นลง A4</p>
+      </div>
+      <div class="control-actions">
+        <label class="answer-toggle"><input type="checkbox" id="chkPrintAnswers"> ปริ้นหน้าเฉลยด้วย</label>
+        <button type="button" class="btn btn-primary" id="btnNewWorksheet">🎲 รับโจทย์ใหม่</button>
+        <button type="button" class="btn btn-print" id="btnPrintWorksheet">🖨️ สั่งปริ้น</button>
+      </div>
+    </div>
+    <nav class="subject-menu" id="subjectMenu" aria-label="เลือกวิชา"></nav>
+  </header>
+
+  <div class="exam-info" id="examInfo"></div>
+
+  <div class="print-helper-note">
+    <div class="print-helper-inner" id="printSandboxNotice">
+      💡 หากกดสั่งปริ้นในกรอบตัวอย่างนี้แล้วหน้าต่างพิมพ์ไม่เด้งขึ้น ให้กดปุ่ม <strong>Download</strong> เพื่อเปิดไฟล์ในเบราว์เซอร์ปกติ แล้วกด <strong>สั่งปริ้น</strong> ลงกระดาษ A4 ได้ทันทีครับ
+    </div>
+  </div>
+
+  <main class="sheets-workspace" id="sheetsWorkspace"></main>
+
+  <script>
+    /* =====================================================================
+       Shared helpers
+       ===================================================================== */
+    const THAI_DIGITS = ['๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'];
+    const THAI_DIGIT_WORDS = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    const TH_LABELS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ'];
+    const EN_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+    function toThaiNumerals(num) {
+      return String(num).split('').map(ch => (ch >= '0' && ch <= '9' ? THAI_DIGITS[Number(ch)] : ch)).join('');
+    }
+
+    function numberToThaiWords(n) {
+      if (n === 0) return 'ศูนย์';
+      if (n === 100) return 'หนึ่งร้อย';
+      if (n < 10) return THAI_DIGIT_WORDS[n];
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      let tensPart = tens === 1 ? 'สิบ' : tens === 2 ? 'ยี่สิบ' : `${THAI_DIGIT_WORDS[tens]}สิบ`;
+      let onesPart = ones === 1 ? 'เอ็ด' : ones > 1 ? THAI_DIGIT_WORDS[ones] : '';
+      return tensPart + onesPart;
+    }
+
+    const EN_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+      'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+    function numberToEnglish(n) {
+      if (n === 100) return 'one hundred';
+      if (n < 20) return EN_ONES[n];
+      const t = Math.floor(n / 10), o = n % 10;
+      return o ? `${EN_TENS[t]} ${EN_ONES[o]}` : EN_TENS[t];
+    }
+
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+    function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+    function pickOne(arr) { return arr[randInt(0, arr.length - 1)]; }
+
+    // Pick n items from a bank, preferring items NOT used the previous time this key was drawn
+    const lastUsedByKey = {};
+    function pickFresh(key, bank, n, idOf = x => JSON.stringify(x)) {
+      const prev = lastUsedByKey[key] || new Set();
+      const fresh = shuffle(bank.filter(x => !prev.has(idOf(x))));
+      const stale = shuffle(bank.filter(x => prev.has(idOf(x))));
+      const chosen = [...fresh, ...stale].slice(0, n);
+      lastUsedByKey[key] = new Set(chosen.map(idOf));
+      return chosen;
+    }
+
+    // MCQ item with shuffled options; first element of `options` is the correct one
+    function mcq(q, options) {
+      const correct = options[0];
+      const opts = shuffle(options);
+      return { q, options: opts, ans: opts.indexOf(correct) };
+    }
+
+    const BLANK = '<span class="blank"></span>';
+    const BLANK_SM = '<span class="blank sm"></span>';
+    const BLANK_LG = '<span class="blank lg"></span>';
+
+    const STAR_SVG = `<svg class="star-deco" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+
+    /* =====================================================================
+       Generic page renderer
+       A subject generator returns { pages: [ {sections:[...]} | {html} ], answers: [...] }
+       ===================================================================== */
+    function makeCtx(subject) {
+      const th = subject.lang === 'th';
+      return {
+        subject,
+        th,
+        num: subject.thaiNumerals ? toThaiNumerals : (x => String(x)),
+        labels: th ? TH_LABELS : EN_LABELS,
+        partWord: th ? 'ตอนที่' : 'Part',
+        answerWord: th ? 'ตอบ' : 'Answer',
+        answers: [],
+        partNo: 0
+      };
+    }
+
+    function renderSection(sec, ctx) {
+      ctx.partNo += 1;
+      const n = ctx.num;
+      const tag = `${ctx.partWord} ${n(ctx.partNo)}`;
+      const ans = { title: `${tag} ${sec.short || ''}`.trim(), items: [] };
+      const cols = sec.cols === 2 ? ' cols-2' : '';
+      let body = '';
+      const start = sec.startAt || 1;
+
+      if (sec.type === 'mcq') {
+        body = `<div class="items${cols}">` + sec.items.map((it, i) => {
+          ans.items.push(`${n(start + i)}) ${ctx.labels[it.ans]}. ${it.options[it.ans]}`);
+          return `<div class="it"><span class="q">${n(start + i)}. ${it.q}</span>
+            <div class="opts">${it.options.map((o, j) => `<span>${ctx.labels[j]}. ${o}</span>`).join('')}</div></div>`;
+        }).join('') + '</div>';
+      } else if (sec.type === 'choice') {
+        body = `<div class="items${cols}">` + sec.items.map((it, i) => {
+          ans.items.push(`${n(start + i)}) ${it.ans}`);
+          return `<div class="it row"><span>${n(start + i)}. ${it.q}</span><span class="paren">( ${it.choices.join(' / ')} )</span></div>`;
+        }).join('') + '</div>';
+      } else if (sec.type === 'fill') {
+        if (sec.bank) {
+          body += `<div class="bank">${sec.bank.map(w => `<span>${w}</span>`).join('')}</div>`;
+        }
+        body += `<div class="items${cols}">` + sec.items.map((it, i) => {
+          ans.items.push(`${n(start + i)}) ${it.ans}`);
+          if (it.q.includes('{_}') || it.q.includes('{__}') || it.q.includes('{_s}')) {
+            const q = it.q.replace(/\{__\}/g, BLANK_LG).replace(/\{_s\}/g, BLANK_SM).replace(/\{_\}/g, BLANK);
+            return `<div class="it">${n(start + i)}. ${q}</div>`;
+          }
+          return `<div class="it"><span class="q">${n(start + i)}. ${it.q}</span>
+            <div class="ansline"><span class="u">${ctx.answerWord}</span><span class="blank"></span></div></div>`;
+        }).join('') + '</div>';
+      } else if (sec.type === 'tf') {
+        body = `<div class="items${cols}">` + sec.items.map((it, i) => {
+          ans.items.push(`${n(start + i)}) ${it.ans ? '✓' : '✗'}`);
+          return `<div class="it tf"><span class="tfbox">(        )</span><span>${n(start + i)}. ${it.q}</span></div>`;
+        }).join('') + '</div>';
+      } else if (sec.type === 'html') {
+        body = sec.html;
+        ans.items = sec.answers || [];
+      }
+
+      ctx.answers.push(ans);
+      return `<div class="sec">
+        <div class="sec-head"><span class="sec-tag">${tag}</span><span class="sec-inst">${sec.inst}</span></div>
+        ${sec.pre || ''}${body}
+      </div>`;
+    }
+
+    function headerHtml(ctx, topic) {
+      const s = ctx.subject;
+      const nameRow = ctx.th
+        ? `ชื่อ<span class="blank lg"></span>ชั้น ป.1/<span class="blank sm"></span>เลขที่<span class="blank sm"></span>`
+        : `Name<span class="blank lg"></span>Class P.1/<span class="blank sm"></span>No.<span class="blank sm"></span>`;
+      return `<div class="ws-head">
+        <div><span class="ws-title">${s.title || s.name}</span>${topic ? ` <span class="ws-topic">· ${topic}</span>` : ''}</div>
+        <div class="ws-name">${nameRow}</div>
+      </div>`;
+    }
+
+    function pageShell(inner, pageNo, extraClass = '') {
+      return `<section class="worksheet-page ${extraClass}" aria-label="ใบงานแผ่นที่ ${pageNo}">
+        <div class="sheet-dashed-frame">${inner}<div class="page-number-badge">${pageNo}</div></div>
+      </section>`;
+    }
+
+    function renderGenericPage(page, ctx, pageNo) {
+      const head = page.header ? headerHtml(ctx, page.topic) : '';
+      const secs = page.sections.map(s => renderSection(s, ctx)).join('');
+      return pageShell(`<div class="gen-body">${head}${secs}${page.after || ''}</div>`, pageNo);
+    }
+
+    function renderAnswerPage(ctx, pageNo) {
+      const s = ctx.subject;
+      const blocks = ctx.answers.filter(a => a.items.length).map(a => `
+        <div class="ans-sec"><h3>${a.title}</h3><ol>${a.items.map(x => `<li>${x}</li>`).join('')}</ol></div>`).join('');
+      const title = ctx.th ? `เฉลย · ${s.title || s.name}` : `Answer Key · ${s.title || s.name}`;
+      return `<section class="worksheet-page answer-page" aria-label="หน้าเฉลย">
+        <span class="answer-page-tag">หน้าเฉลย (สำหรับผู้ปกครอง)</span>
+        <div class="sheet-dashed-frame"><div>
+          <div class="section-banner-row">${STAR_SVG}<div class="section-banner">${title}</div>${STAR_SVG}</div>
+          <div class="ans-body">${blocks}</div>
+        </div><div class="page-number-badge">✓</div></div>
+      </section>`;
+    }
+
+    /* =====================================================================
+       1) คณิตศาสตร์ (พื้นฐาน)  — original 3 sheets + midterm-style sheet
+       ===================================================================== */
+    const ILLUSTRATIONS = {
+      car: `<svg viewBox="0 0 120 90" fill="none" stroke="#111827" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 56 L28 30 Q32 20 44 20 L76 20 Q88 20 92 30 L102 56 Z" fill="#ffffff"/><path d="M14 56 L106 56 Q112 56 112 64 L112 72 Q112 76 106 76 L14 76 Q8 76 8 70 L8 62 Q8 56 14 56 Z" fill="#ffffff"/><path d="M35 30 L85 30 L91 50 L29 50 Z"/><circle cx="48" cy="40" r="2" fill="#111827"/><circle cx="66" cy="40" r="2" fill="#111827"/><path d="M51 45 Q57 49 63 45"/><circle cx="30" cy="76" r="10" fill="#ffffff"/><circle cx="30" cy="76" r="4"/><circle cx="88" cy="76" r="10" fill="#ffffff"/><circle cx="88" cy="76" r="4"/></svg>`,
+      balloons: `<svg viewBox="0 0 110 115" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="44" cy="40" rx="24" ry="28" fill="#ffffff"/><polygon points="41,68 47,68 44,73"/><path d="M44 73 Q36 88 45 104"/><circle cx="36" cy="36" r="2" fill="#111827"/><circle cx="51" cy="36" r="2" fill="#111827"/><path d="M39 45 Q44 50 49 45"/><ellipse cx="78" cy="52" rx="18" ry="22" fill="#ffffff"/><polygon points="75,74 81,74 78,78"/><path d="M78 78 Q84 92 74 106"/></svg>`,
+      chick: `<svg viewBox="0 0 110 115" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M30 56 C30 30, 80 30, 80 56" fill="#ffffff"/><circle cx="46" cy="45" r="2.2" fill="#111827"/><circle cx="64" cy="45" r="2.2" fill="#111827"/><polygon points="55,48 50,54 60,54" fill="#ffffff"/><path d="M22 58 L34 68 L45 57 L55 68 L66 57 L77 68 L88 58 C90 86, 76 102, 55 102 C34 102, 20 86, 22 58 Z" fill="#ffffff"/></svg>`,
+      apple: `<svg viewBox="0 0 110 110" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M55 34 C40 28, 22 40, 24 62 C26 84, 42 96, 55 92 C68 96, 84 84, 86 62 C88 40, 70 28, 55 34 Z" fill="#ffffff"/><path d="M55 34 Q56 20 64 15"/><path d="M58 24 Q72 16 76 26 Q66 32 58 24 Z" fill="#ffffff"/><circle cx="45" cy="58" r="2.2" fill="#111827"/><circle cx="65" cy="58" r="2.2" fill="#111827"/><path d="M48 68 Q55 74 62 68"/></svg>`,
+      book: `<svg viewBox="0 0 115 100" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 24 Q36 18 57 26 L57 82 Q36 74 16 80 Z" fill="#ffffff"/><path d="M98 24 Q78 18 57 26 L57 82 Q78 74 98 80 Z" fill="#ffffff"/><circle cx="34" cy="48" r="2" fill="#111827"/><circle cx="44" cy="48" r="2" fill="#111827"/><path d="M35 56 Q39 60 43 56"/><line x1="68" y1="42" x2="88" y2="40"/><line x1="68" y1="54" x2="88" y2="52"/></svg>`,
+      fish: `<svg viewBox="0 0 120 95" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M88 48 L108 30 L106 66 Z" fill="#ffffff"/><ellipse cx="54" cy="48" rx="36" ry="24" fill="#ffffff"/><circle cx="34" cy="43" r="2.5" fill="#111827"/><path d="M32 54 Q38 59 44 54"/><path d="M56 36 Q66 48 56 60"/><circle cx="14" cy="34" r="3"/><circle cx="18" cy="22" r="4"/></svg>`
+    };
+
+    const FOOTER_RAINBOW = `<div class="coloring-footer" aria-hidden="true">
+      <svg width="120" height="58" viewBox="0 0 120 58" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="18 14 21 22 29 22 23 27 25 35 18 30 11 35 13 27 7 22 15 22"/><polygon points="56 26 58.5 32 65 32 60 36 61.8 42 56 38.5 50.2 42 52 36 47 32 53.5 32"/><circle cx="40" cy="14" r="3.5"/><polygon points="96 30 98 35 103 35 99 38 100.5 43 96 40 91.5 43 93 38 89 35 94 35"/></svg>
+      <svg width="210" height="96" viewBox="0 0 210 96" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 76 C22 42, 78 42, 78 76"/><path d="M30 76 C30 50, 70 50, 70 76"/><path d="M38 76 C38 58, 62 58, 62 76"/><path d="M12 80 C8 80, 6 75, 10 72 C9 67, 15 64, 19 67 C23 64, 29 67, 28 72 C32 75, 30 80, 25 80 Z" fill="#ffffff"/><path d="M65 80 C61 80, 59 75, 63 72 C62 67, 68 64, 72 67 C76 64, 82 67, 81 72 C85 75, 83 80, 78 80 Z" fill="#ffffff"/><g transform="translate(115, 12) rotate(22)"><rect x="14" y="8" width="32" height="52" rx="3" fill="#ffffff"/><line x1="14" y1="18" x2="46" y2="18"/><polygon points="14,60 46,60 30,84" fill="#ffffff"/><polygon points="26,78 34,78 30,84" fill="#111827"/><circle cx="24" cy="34" r="2.2" fill="#111827"/><circle cx="36" cy="34" r="2.2" fill="#111827"/><path d="M24 43 Q30 49 36 43"/></g></svg>
+    </div>`;
+
+    const FOOTER_SUN = `<div class="coloring-footer" aria-hidden="true">
+      <svg width="120" height="58" viewBox="0 0 120 58" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="20 16 23 24 31 24 25 29 27 37 20 32 13 37 15 29 9 24 17 24"/><circle cx="48" cy="18" r="3.5"/><polygon points="74 26 76.5 32 83 32 78 36 79.8 42 74 38.5 68.2 42 70 36 65 32 71.5 32"/></svg>
+      <svg width="210" height="96" viewBox="0 0 210 96" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="48" r="18" fill="#ffffff"/><line x1="46" y1="22" x2="46" y2="15"/><line x1="46" y1="74" x2="46" y2="81"/><line x1="20" y1="48" x2="13" y2="48"/><line x1="72" y1="48" x2="79" y2="48"/><line x1="28" y1="30" x2="23" y2="25"/><line x1="64" y1="30" x2="69" y2="25"/><line x1="28" y1="66" x2="23" y2="71"/><line x1="64" y1="66" x2="69" y2="71"/><circle cx="40" cy="45" r="2" fill="#111827"/><circle cx="52" cy="45" r="2" fill="#111827"/><path d="M40 53 Q46 58 52 53"/><g transform="translate(105, 18)"><path d="M10 16 Q30 10 50 18 L50 64 Q30 56 10 62 Z" fill="#ffffff"/><path d="M90 16 Q70 10 50 18 L50 64 Q70 56 90 62 Z" fill="#ffffff"/><line x1="20" y1="32" x2="40" y2="34"/><line x1="20" y1="44" x2="40" y2="46"/><line x1="60" y1="34" x2="80" y2="32"/><line x1="60" y1="46" x2="80" y2="44"/></g></svg>
+    </div>`;
+
+    const PROBLEM_BANKS = {
+      add_more: [
+        { id: 'am1', unit: 'ดวง', tpl: (a, b) => `ฉันมีดาว ${a} ดวง เพื่อนให้มาเพิ่มอีก ${b} ดวง ฉันมีดาวทั้งหมดกี่ดวง` },
+        { id: 'am2', unit: 'คัน', tpl: (a, b) => `พ่อมีรถสีแดง ${a} คัน ซื้อมาเพิ่มอีก ${b} คัน รวมพ่อมีรถกี่คัน` },
+        { id: 'am3', unit: 'แท่ง', tpl: (a, b) => `ก้องมีดินสอสี ${a} แท่ง แม่ซื้อให้เพิ่มอีก ${b} แท่ง ก้องมีดินสอสีทั้งหมดกี่แท่ง` },
+        { id: 'am4', unit: 'ตัว', tpl: (a, b) => `ใบบัวพับนกกระดาษได้ ${a} ตัว พับเพิ่มอีก ${b} ตัว ใบบัวมีนกกระดาษทั้งหมดกี่ตัว` },
+        { id: 'am5', unit: 'ผล', tpl: (a, b) => `ป้าเก็บมะม่วงได้ ${a} ผล เก็บเพิ่มได้อีก ${b} ผล รวมป้าเก็บมะม่วงได้กี่ผล` },
+        { id: 'am6', unit: 'เล่ม', tpl: (a, b) => `ห้องสมุดมีหนังสือนิทาน ${a} เล่ม ครูนำมาเพิ่มอีก ${b} เล่ม ห้องสมุดมีหนังสือนิทานทั้งหมดกี่เล่ม` },
+        { id: 'am7', unit: 'พวง', tpl: (a, b) => `คุณยายร้อยมาลัยได้ ${a} พวง ร้อยเพิ่มอีก ${b} พวง คุณยายมีมาลัยทั้งหมดกี่พวง` },
+        { id: 'am8', unit: 'อัน', tpl: (a, b) => `ฟ้าใสเก็บเปลือกหอยได้ ${a} อัน เก็บเพิ่มอีก ${b} อัน ฟ้าใสมีเปลือกหอยทั้งหมดกี่อัน` },
+        { id: 'am9', unit: 'กล่อง', tpl: (a, b) => `ร้านค้ามีนมจืด ${a} กล่อง รับมาเพิ่มอีก ${b} กล่อง รวมร้านค้ามีนมจืดกี่กล่อง` },
+        { id: 'am10', unit: 'ต้น', tpl: (a, b) => `ลุงปลูกต้นทานตะวันไว้ ${a} ต้น ปลูกเพิ่มอีก ${b} ต้น รวมลุงมีต้นทานตะวันกี่ต้น` },
+        { id: 'am11', unit: 'ขวด', tpl: (a, b) => `แม่ค้าขายน้ำดื่มขวดเล็ก ${a} ขวด ขายขวดใหญ่ ${b} ขวด แม่ค้าขายน้ำดื่มทั้งหมดกี่ขวด` }
+      ],
+      sub_remove: [
+        { id: 'sr1', unit: 'ไม้', tpl: (a, b) => `แม่ทำลูกชิ้น ${a} ไม้ ขายไป ${b} ไม้ เหลือลูกชิ้นกี่ไม้` },
+        { id: 'sr2', unit: 'ลูก', tpl: (a, b) => `น้องมีลูกโป่ง ${a} ลูก ทำแตกไป ${b} ลูก น้องเหลือลูกโป่งกี่ลูก` },
+        { id: 'sr3', unit: 'ชิ้น', tpl: (a, b) => `พี่มีคุกกี้ ${a} ชิ้น แบ่งให้เพื่อนไป ${b} ชิ้น พี่เหลือคุกกี้กี่ชิ้น` },
+        { id: 'sr4', unit: 'ก้อน', tpl: (a, b) => `ร้านขนมทำขนมปัง ${a} ก้อน ขายไปแล้ว ${b} ก้อน เหลือขนมปังกี่ก้อน` },
+        { id: 'sr5', unit: 'ขวด', tpl: (a, b) => `ลุงมีน้ำส้ม ${a} ขวด แจกเด็กๆ ไป ${b} ขวด ลุงเหลือน้ำส้มกี่ขวด` },
+        { id: 'sr6', unit: 'แผ่น', tpl: (a, b) => `มินนี่มีกระดาษสี ${a} แผ่น ใช้พับจรวดไป ${b} แผ่น มินนี่เหลือกระดาษสีกี่แผ่น` },
+        { id: 'sr7', unit: 'ผล', tpl: (a, b) => `แม่ค้ามีแตงโม ${a} ผล ขายไป ${b} ผล แม่ค้าเหลือแตงโมกี่ผล` },
+        { id: 'sr8', unit: 'เม็ด', tpl: (a, b) => `ออมสินมีลูกอม ${a} เม็ด กินไป ${b} เม็ด ออมสินเหลือลูกอมกี่เม็ด` },
+        { id: 'sr9', unit: 'ใบ', tpl: (a, b) => `พ่อมีถุงผ้า ${a} ใบ นำไปใส่ของแล้ว ${b} ใบ พ่อเหลือถุงผ้ากี่ใบ` },
+        { id: 'sr10', unit: 'ด้าม', tpl: (a, b) => `ครูมีปากกา ${a} ด้าม แจกให้นักเรียนไป ${b} ด้าม ครูเหลือปากกากี่ด้าม` },
+        { id: 'sr11', unit: 'ฟอง', tpl: (a, b) => `แม่มีไข่ไก่ทั้งหมด ${a} ฟอง ให้เพื่อนบ้านไป ${b} ฟอง แม่เหลือไข่กี่ฟอง` }
+      ],
+      add_compare_more: [
+        { id: 'acm1', unit: 'ชิ้น', tpl: (a, b) => `แดนมีเลโก้ ${a} ชิ้น แมนมีมากกว่าแดน ${b} ชิ้น แมนมีเลโก้กี่ชิ้น` },
+        { id: 'acm2', unit: 'ตัว', tpl: (a, b) => `พลอยมีตุ๊กตา ${a} ตัว แพรวมีมากกว่าพลอย ${b} ตัว แพรวมีตุ๊กตากี่ตัว` },
+        { id: 'acm3', unit: 'ลูก', tpl: (a, b) => `ต้นมีลูกแก้ว ${a} ลูก เต้มีมากกว่าต้น ${b} ลูก เต้มีลูกแก้วกี่ลูก` },
+        { id: 'acm4', unit: 'หน้า', tpl: (a, b) => `นิดอ่านหนังสือได้ ${a} หน้า หน่อยอ่านได้มากกว่านิด ${b} หน้า หน่อยอ่านหนังสือได้กี่หน้า` },
+        { id: 'acm5', unit: 'ใบ', tpl: (a, b) => `ปิติเก็บขวดน้ำได้ ${a} ใบ มานีเก็บได้มากกว่าปิติ ${b} ใบ มานีเก็บขวดน้ำได้กี่ใบ` },
+        { id: 'acm6', unit: 'เส้น', tpl: (a, b) => `กิ่งมีโบว์ผูกผม ${a} เส้น แก้วมีมากกว่ากิ่ง ${b} เส้น แก้วมีโบว์ผูกผมกี่เส้น` },
+        { id: 'acm7', unit: 'ตัว', tpl: (a, b) => `ฟาร์มแรกมีแกะ ${a} ตัว ฟาร์มที่สองมีมากกว่าฟาร์มแรก ${b} ตัว ฟาร์มที่สองมีแกะกี่ตัว` },
+        { id: 'acm8', unit: 'ดวง', tpl: (a, b) => `จอยวาดรูปดาวได้ ${a} ดวง เจนวาดได้มากกว่าจอย ${b} ดวง เจนวาดรูปดาวได้กี่ดวง` },
+        { id: 'acm9', unit: 'บาท', tpl: (a, b) => `ใหม่ออมเงินได้ ${a} บาท พี่ออมเงินได้มากกว่าใหม่ ${b} บาท พี่ออมเงินได้กี่บาท` }
+      ],
+      sub_part_whole: [
+        { id: 'spw1', unit: 'ดอก', tpl: (a, b) => `ในบึงมีดอกบัว ${a} ดอก เป็นบัวตูม ${b} ดอก ที่เหลือเป็นบัวบานกี่ดอก` },
+        { id: 'spw2', unit: 'ลูก', tpl: (a, b) => `ในตะกร้ามีลูกบอล ${a} ลูก เป็นลูกบอลสีแดง ${b} ลูก ที่เหลือเป็นลูกบอลสีฟ้ากี่ลูก` },
+        { id: 'spw3', unit: 'คน', tpl: (a, b) => `นักเรียนในห้องมี ${a} คน เป็นนักเรียนชาย ${b} คน ที่เหลือเป็นนักเรียนหญิงกี่คน` },
+        { id: 'spw4', unit: 'ผล', tpl: (a, b) => `แม่ซื้อมะละกอมา ${a} ผล เป็นมะละกอดิบ ${b} ผล ที่เหลือเป็นมะละกอสุกกี่ผล` },
+        { id: 'spw5', unit: 'ตัว', tpl: (a, b) => `ในเล้ามีไก่ทั้งหมด ${a} ตัว เป็นแม่ไก่ ${b} ตัว ที่เหลือเป็นลูกไก่กี่ตัว` },
+        { id: 'spw6', unit: 'ห่อ', tpl: (a, b) => `บนโต๊ะมีขนม ${a} ห่อ เป็นขนมถั่ว ${b} ห่อ ที่เหลือเป็นขนมมันฝรั่งกี่ห่อ` },
+        { id: 'spw7', unit: 'ใบ', tpl: (a, b) => `บนชั้นวางมีแก้วน้ำ ${a} ใบ เป็นแก้วพลาสติก ${b} ใบ ที่เหลือเป็นแก้วกระดาษกี่ใบ` },
+        { id: 'spw8', unit: 'ด้าม', tpl: (a, b) => `ในกล่องมีดินสอ ${a} ด้าม เป็นดินสอดำ ${b} ด้าม ที่เหลือเป็นดินสอสีแดงกี่ด้าม` },
+        { id: 'spw9', unit: 'ตะกร้า', tpl: (a, b) => `แม่ค้ามีผลไม้ ${a} ตะกร้า เป็นส้ม ${b} ตะกร้า ที่เหลือเป็นเงาะกี่ตะกร้า` }
+      ],
+      sub_compare_more: [
+        { id: 'scm1', unit: 'ผล', tpl: (a, b) => `ครูมีส้ม ${a} ผล มีแอปเปิล ${b} ผล ครูมีส้มมากกว่าแอปเปิลกี่ผล` },
+        { id: 'scm2', unit: 'ตัว', tpl: (a, b) => `สวนสัตว์มีนกแก้ว ${a} ตัว มีนกยูง ${b} ตัว มีนกแก้วมากกว่านกยูงกี่ตัว` },
+        { id: 'scm3', unit: 'แท่ง', tpl: (a, b) => `ร้านค้ามีไอศกรีมกะทิ ${a} แท่ง มีไอศกรีมช็อกโกแลต ${b} แท่ง มีไอศกรีมกะทิมากกว่าช็อกโกแลตกี่แท่ง` },
+        { id: 'scm4', unit: 'เหรียญ', tpl: (a, b) => `แพรมีเหรียญบาท ${a} เหรียญ มีเหรียญสิบ ${b} เหรียญ แพรมีเหรียญบาทมากกว่าเหรียญสิบกี่เหรียญ` },
+        { id: 'scm5', unit: 'ลำ', tpl: (a, b) => `พี่พับเรือกระดาษได้ ${a} ลำ น้องพับได้ ${b} ลำ พี่พับเรือกระดาษได้มากกว่าน้องกี่ลำ` },
+        { id: 'scm6', unit: 'ดอก', tpl: (a, b) => `แจกันใบแรกมีดอกกุหลาบ ${a} ดอก ใบที่สองมี ${b} ดอก แจกันใบแรกมีดอกกุหลาบมากกว่าใบที่สองกี่ดอก` },
+        { id: 'scm7', unit: 'ต้น', tpl: (a, b) => `ในสวนมีต้นมะลิ ${a} ต้น มีต้นชบา ${b} ต้น มีต้นมะลิมากกว่าต้นชบากี่ต้น` },
+        { id: 'scm8', unit: 'ตัว', tpl: (a, b) => `แม่ซื้อกุ้งมา ${a} ตัว ซื้อปูมา ${b} ตัว แม่ซื้อกุ้งมากกว่าปูกี่ตัว` }
+      ],
+      sub_compare_less: [
+        { id: 'scl1', unit: 'ฟอง', tpl: (a, b) => `แม่มีไข่ไก่ ${a} ฟอง มีไข่เป็ด ${b} ฟอง มีไข่เป็ดน้อยกว่าไข่ไก่กี่ฟอง` },
+        { id: 'scl2', unit: 'ต้น', tpl: (a, b) => `พ่อปลูกต้นกล้วย ${a} ต้น ปลูกต้นมะพร้าว ${b} ต้น มีต้นมะพร้าวน้อยกว่าต้นกล้วยกี่ต้น` },
+        { id: 'scl3', unit: 'คน', tpl: (a, b) => `ชมรมดนตรีมีนักเรียน ${a} คน ชมรมศิลปะมี ${b} คน ชมรมศิลปะมีนักเรียนน้อยกว่าชมรมดนตรีกี่คน` },
+        { id: 'scl4', unit: 'ตัว', tpl: (a, b) => `ในตู้ปลามีปลาทอง ${a} ตัว มีปลาหางนกยูง ${b} ตัว มีปลาหางนกยูงน้อยกว่าปลาทองกี่ตัว` },
+        { id: 'scl5', unit: 'ชิ้น', tpl: (a, b) => `ป้าทำขนมตาล ${a} ชิ้น ทำขนมกล้วย ${b} ชิ้น มีขนมกล้วยน้อยกว่าขนมตาลกี่ชิ้น` },
+        { id: 'scl6', unit: 'คัน', tpl: (a, b) => `ลานจอดรถมีรถยนต์ ${a} คัน มีรถจักรยาน ${b} คัน มีรถจักรยานน้อยกว่ารถยนต์กี่คัน` },
+        { id: 'scl7', unit: 'ผล', tpl: (a, b) => `ตะกร้าแรกมีสตรอว์เบอร์รี ${a} ผล ตะกร้าที่สองมี ${b} ผล ตะกร้าที่สองมีน้อยกว่าตะกร้าแรกกี่ผล` },
+        { id: 'scl8', unit: 'ลูก', tpl: (a, b) => `กานต์เก็บลูกสนได้ ${a} ลูก ก้อยเก็บได้ ${b} ลูก ก้อยเก็บลูกสนได้น้อยกว่ากานต์กี่ลูก` },
+        { id: 'scl9', unit: 'ตัว', tpl: (a, b) => `ลุงเลี้ยงไก่ ${a} ตัว เลี้ยงเป็ด ${b} ตัว ลุงเลี้ยงเป็ดน้อยกว่าไก่กี่ตัว` }
+      ]
+    };
+
+    const deckQueues = {};
+    const lastRoundTemplateIds = new Set();
+    let lastRoundNumberPairs = new Set();
+    const lastSheet3Signatures = { q1: null, q2: null, q3: null, q4: null, q5: null, q6: null, q7: null, q8: null, orderAscToggle: false, cmpLessToggle: false };
+
+    function drawTemplate(categoryKey, usedInCurrentSheet) {
+      if (!deckQueues[categoryKey] || deckQueues[categoryKey].length === 0) {
+        const fresh = PROBLEM_BANKS[categoryKey].filter(item => !lastRoundTemplateIds.has(item.id) && !usedInCurrentSheet.has(item.id));
+        const fallback = PROBLEM_BANKS[categoryKey].filter(item => lastRoundTemplateIds.has(item.id) && !usedInCurrentSheet.has(item.id));
+        deckQueues[categoryKey] = [...shuffle(fresh), ...shuffle(fallback)];
+      }
+      let idx = deckQueues[categoryKey].findIndex(item => !lastRoundTemplateIds.has(item.id) && !usedInCurrentSheet.has(item.id));
+      if (idx === -1) idx = 0;
+      const [picked] = deckQueues[categoryKey].splice(idx, 1);
+      usedInCurrentSheet.add(picked.id);
+      return picked;
+    }
+
+    function generateNumbers(opType, usedPairsCurrent) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        let a, b;
+        if (opType === 'add') {
+          a = randInt(12, 45);
+          b = randInt(7, Math.min(35, 68 - a));
+        } else {
+          a = randInt(28, 60);
+          b = randInt(9, a - 7);
+        }
+        const key = `${opType}:${a},${b}`;
+        if (!lastRoundNumberPairs.has(key) && !usedPairsCurrent.has(key)) {
+          usedPairsCurrent.add(key);
+          return { a, b, key };
+        }
+      }
+      const a = opType === 'add' ? randInt(14, 40) : randInt(32, 58);
+      const b = opType === 'add' ? randInt(8, 25) : randInt(10, 24);
+      return { a, b, key: `${opType}:${a},${b}` };
+    }
+
+    function buildLongProblemHtml(num, text, artHtml) {
+      return `<div class="long-problem-block">
+          <div class="long-problem-top">
+            <div class="long-problem-left">
+              <div class="problem-question">${num}. ${text}</div>
+              <div class="equation-row"><span>ประโยคสัญลักษณ์</span><span class="blank-line"></span></div>
+              <div class="method-label">วิธีทำ</div>
+            </div>
+            <div class="line-art-box">${artHtml}</div>
+          </div>
+          <div class="work-lines"><div class="work-line"></div><div class="work-line"></div><div class="work-line"></div></div>
+          <div class="final-ans-row"><span>ตอบ</span><span class="blank-line"></span></div>
+        </div>`;
+    }
+
+    function buildCleanSequence(length, step, dir) {
+      const candidates = [];
+      for (let start = 10; start <= 100; start++) {
+        const end = start + (length - 1) * step * dir;
+        if (end < 10 || end > 100) continue;
+        if (step === 2 && start % 2 !== 0) continue;
+        if (step === 5 && start % 5 !== 0) continue;
+        if (step === 10 && start % 10 !== 0) continue;
+        candidates.push(start);
+      }
+      const chosenStart = candidates[randInt(0, candidates.length - 1)];
+      return Array.from({ length }, (_, idx) => chosenStart + idx * step * dir);
+    }
+
+    // Returns 8 { q, a } items for the number-sense sheet
+    function generateSheet3Problems() {
+      const used = new Set();
+      const out = [];
+
+      let q1Num = 98;
+      for (let i = 0; i < 30; i++) {
+        const cand = randInt(21, 99);
+        if (cand % 10 !== 0 && cand !== lastSheet3Signatures.q1) { q1Num = cand; break; }
+      }
+      lastSheet3Signatures.q1 = q1Num;
+      used.add(q1Num);
+      out.push({ q: `${toThaiNumerals(q1Num)} เขียนเป็นตัวหนังสือได้อย่างไร`, a: numberToThaiWords(q1Num) });
+
+      const useLess = lastSheet3Signatures.cmpLessToggle;
+      lastSheet3Signatures.cmpLessToggle = !useLess;
+      const cmpWord = useLess ? 'น้อยกว่า' : 'มากกว่า';
+      let q2A = 75, q2B = 68;
+      for (let i = 0; i < 30; i++) {
+        const x = randInt(23, 98), y = randInt(22, 97);
+        if (Math.abs(x - y) < 4) continue;
+        const first = useLess ? Math.min(x, y) : Math.max(x, y);
+        const second = useLess ? Math.max(x, y) : Math.min(x, y);
+        const sig = `${first}-${cmpWord}-${second}`;
+        if (sig !== lastSheet3Signatures.q2 && !used.has(first)) {
+          q2A = first; q2B = second; lastSheet3Signatures.q2 = sig; break;
+        }
+      }
+      used.add(q2A); used.add(q2B);
+      out.push({
+        q: `${numberToThaiWords(q2A)} ${cmpWord} ${numberToThaiWords(q2B)} &nbsp;เขียนเป็นตัวเลขและเครื่องหมายได้อย่างไร`,
+        a: `${q2A} ${useLess ? '<' : '>'} ${q2B}`
+      });
+
+      let q3Num = 85;
+      for (let i = 0; i < 30; i++) {
+        const cand = randInt(1, 7) === 1 ? 100 : randInt(21, 99);
+        if (cand !== lastSheet3Signatures.q3 && !used.has(cand)) { q3Num = cand; break; }
+      }
+      lastSheet3Signatures.q3 = q3Num;
+      used.add(q3Num);
+      const expandedExpr = q3Num === 100 ? '100 + 0 + 0' : `${Math.floor(q3Num / 10) * 10} + ${q3Num % 10}`;
+      out.push({ q: `${expandedExpr} เป็นรูปแบบการกระจายของจำนวนใด`, a: String(q3Num) });
+
+      const stepPool = [1, 2, 5, 10];
+      const missingPairs = [[1, 3], [1, 4], [2, 4], [1, 2], [2, 3]];
+      let q4Step = 2, q4Seq = [], q4BlankPair = [1, 3];
+      for (let i = 0; i < 30; i++) {
+        const s = pickOne(stepPool);
+        const d = randInt(0, 1) === 0 ? 1 : -1;
+        const seq = buildCleanSequence(6, s, d);
+        const bp = pickOne(missingPairs);
+        const sig = `${seq[0]}:${s}:${d}:${bp.join(',')}`;
+        if (sig !== lastSheet3Signatures.q4) {
+          q4Step = s; q4Seq = seq; q4BlankPair = bp; lastSheet3Signatures.q4 = sig; break;
+        }
+      }
+      const q4Formatted = q4Seq.map((v, idx) => q4BlankPair.includes(idx) ? '<span class="pattern-dots">............</span>' : String(v)).join('&nbsp;&nbsp;&nbsp;');
+      out.push({ q: `${q4Formatted} &nbsp;&nbsp;ตัวเลขที่หายไปในแบบรูปคือจำนวนใด`, a: q4BlankPair.map(i => q4Seq[i]).join(' และ ') });
+
+      const otherSteps = stepPool.filter(s => s !== q4Step);
+      let q5Seq = [], q5Step = 1, q5Dir = 1;
+      for (let i = 0; i < 30; i++) {
+        const s = pickOne(otherSteps);
+        const d = randInt(0, 1) === 0 ? 1 : -1;
+        const seq = buildCleanSequence(5, s, d);
+        const sig = `${seq[0]}:${s}:${d}`;
+        if (sig !== lastSheet3Signatures.q5) { q5Seq = seq; q5Step = s; q5Dir = d; lastSheet3Signatures.q5 = sig; break; }
+      }
+      out.push({ q: `${q5Seq.join('&nbsp;&nbsp;&nbsp;')} เป็นแบบรูปของจำนวนที่ ( เพิ่มขึ้น , ลดลง ) ทีละเท่าไร`, a: `${q5Dir > 0 ? 'เพิ่มขึ้น' : 'ลดลง'}ทีละ ${q5Step}` });
+
+      let q6Tens = 7, q6Ones = 0;
+      for (let i = 0; i < 30; i++) {
+        const t = randInt(2, 9);
+        const o = randInt(1, 4) === 1 ? 0 : randInt(1, 9);
+        const val = t * 10 + o;
+        if (val !== lastSheet3Signatures.q6 && !used.has(val)) {
+          q6Tens = t; q6Ones = o; lastSheet3Signatures.q6 = val; used.add(val); break;
+        }
+      }
+      out.push({ q: `${q6Tens} สิบ กับ ${q6Ones} หน่วย &nbsp;คือข้อความแทนจำนวนใด`, a: String(q6Tens * 10 + q6Ones) });
+
+      let q7Num = 86, q7Target = 8, q7AskTens = true;
+      for (let i = 0; i < 40; i++) {
+        const t = randInt(2, 9), o = randInt(0, 9);
+        if (t === o) continue;
+        const val = t * 10 + o;
+        const askTens = randInt(0, 1) === 0;
+        const target = askTens ? t : o;
+        const sig = `${val}:${target}`;
+        if (sig !== lastSheet3Signatures.q7 && !used.has(val)) {
+          q7Num = val; q7Target = target; q7AskTens = askTens; lastSheet3Signatures.q7 = sig; used.add(val); break;
+        }
+      }
+      out.push({
+        q: `${q7Num} คือ จำนวนสองหลักที่มี ${q7Target} อยู่หลักใด และมีค่าเท่าไร`,
+        a: q7AskTens ? `หลักสิบ มีค่า ${q7Target * 10}` : `หลักหน่วย มีค่า ${q7Target}`
+      });
+
+      const orderAsc = lastSheet3Signatures.orderAscToggle;
+      lastSheet3Signatures.orderAscToggle = !orderAsc;
+      const orderPhrase = orderAsc ? 'จงเรียงลำดับจำนวนจากน้อยไปหามาก' : 'จงเรียงลำดับจำนวนจากมากไปหาน้อย';
+      let q8Arr = [62, 91, 54, 73, 100];
+      for (let attempt = 0; attempt < 30; attempt++) {
+        let nums = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5).map(b => b * 10 + randInt(1, 9));
+        if (randInt(1, 3) === 1) nums[0] = 100;
+        nums = shuffle(nums);
+        const asc = [...nums].sort((a, b) => a - b).join(',');
+        const desc = [...nums].sort((a, b) => b - a).join(',');
+        const cur = nums.join(',');
+        if (cur !== asc && cur !== desc && cur !== lastSheet3Signatures.q8) { q8Arr = nums; lastSheet3Signatures.q8 = cur; break; }
+      }
+      const sorted = [...q8Arr].sort((a, b) => orderAsc ? a - b : b - a);
+      out.push({ q: `${q8Arr.join('&nbsp;&nbsp;&nbsp;')} &nbsp;&nbsp;&nbsp;${orderPhrase}`, a: sorted.join(', ') });
+
+      return out;
+    }
+
+    // Midterm-style sheet: mental calculation, number facts, 2 word problems
+    function mathMidtermSections() {
+      const calc = [];
+      // 1 no carry
+      { const a = randInt(2, 6) * 10 + randInt(1, 4), b = randInt(1, 3) * 10 + randInt(1, 5); calc.push([`${a} + ${b}`, a + b]); }
+      // 2 two-digit + one-digit with carry
+      { const a = randInt(2, 8) * 10 + randInt(5, 9), b = randInt(5, 9); calc.push([`${a} + ${b}`, a + b]); }
+      // 3 carry
+      { const a = randInt(2, 5) * 10 + randInt(5, 9), b = randInt(1, 3) * 10 + randInt(5, 9); calc.push([`${a} + ${b}`, a + b]); }
+      // 4 make 100
+      { const a = randInt(5, 8) * 10 + randInt(1, 9); calc.push([`${a} + ${100 - a}`, 100]); }
+      // 5 parentheses add
+      { const x = randInt(1, 3) * 10, y = randInt(1, 4) * 10, z = randInt(1, 9); calc.push([`(${x} + ${y}) + ${z}`, x + y + z]); }
+      // 6 two-digit minus one-digit with borrow
+      { const a = randInt(2, 6) * 10 + randInt(0, 5), b = randInt(6, 9); const aa = a % 10 >= b ? a - (a % 10) + randInt(0, b - 1) : a; calc.push([`${aa} - ${b}`, aa - b]); }
+      // 7 tens minus one-digit
+      { const a = randInt(3, 9) * 10, b = randInt(1, 9); calc.push([`${a} - ${b}`, a - b]); }
+      // 8 no borrow
+      { const a = randInt(4, 9) * 10 + randInt(5, 9), b = randInt(1, 3) * 10 + randInt(1, 4); calc.push([`${a} - ${b}`, a - b]); }
+      // 9 borrow
+      { const a = randInt(4, 8) * 10 + randInt(0, 4), b = randInt(1, 2) * 10 + randInt(5, 9); calc.push([`${a} - ${b}`, a - b]); }
+      // 10 parentheses minus
+      { const h = randInt(1, 2) * 10 + 5; const a = randInt(Math.ceil((2 * h + 5) / 10), 9) * 10; calc.push([`${a} - (${h} + ${h})`, a - 2 * h]); }
+
+      const calcHtml = `<div class="calc-grid">${calc.map((c, i) => `<div class="it">${i + 1}. ${c[0]} = <span class="blank"></span></div>`).join('')}</div>`;
+
+      // number facts
+      const t = randInt(3, 9), o = randInt(1, 9);
+      const g1 = randInt(41, 98), g2 = randInt(12, g1 - 10);
+      let td = randInt(2, 9), od = randInt(1, 9); if (td === od) od = (od % 9) + 1;
+      const base1 = randInt(12, 40), plus = randInt(8, 25);
+      const base2 = randInt(40, 70), minus = randInt(8, 25);
+      const evenT = randInt(3, 8) * 10;
+      const facts = [
+        { q: `${t} สิบ กับ ${o} หน่วย เขียนเป็นจำนวนโดยใช้เลขไทยได้ {_}`, ans: toThaiNumerals(t * 10 + o) },
+        { q: `${g1} &gt; ${g2} อ่านว่า {__}`, ans: `${numberToThaiWords(g1)}มากกว่า${numberToThaiWords(g2)}` },
+        { q: `${td}${od} เลขในหลักสิบกับหลักหน่วย มีค่าต่างกัน {_}`, ans: `${td * 10} - ${od} = ${td * 10 - od}` },
+        { q: `จำนวนที่มากกว่า ${base1} อยู่ ${plus} คือ {_}`, ans: String(base1 + plus) },
+        { q: `จำนวนที่น้อยกว่า ${base2} อยู่ ${minus} คือ {_}`, ans: String(base2 - minus) },
+        { q: `จำนวนคู่ที่อยู่ระหว่าง ${evenT} กับ ${evenT + 10} คือ {__}`, ans: [2, 4, 6, 8].map(x => evenT + x).join(', ') }
+      ];
+
+      // word problems: money needed, 2-step
+      const have = randInt(15, 45), price = randInt(5, 9) * 10;
+      const s1 = randInt(11, 25), s2 = randInt(11, 25), s3 = randInt(8, s1 + s2 - 5);
+      const shopItem = pickOne(['หมวก', 'กระเป๋า', 'ตุ๊กตา', 'หนังสือนิทาน']);
+      const birds = pickOne([['นก', 'เกาะบนกิ่งไม้', 'บินมาเกาะเพิ่ม', 'บินหนีไป', 'ตัว'], ['ปลา', 'ว่ายอยู่ในบ่อ', 'พ่อปล่อยเพิ่ม', 'ถูกจับไป', 'ตัว'], ['เด็ก', 'เล่นอยู่ในสนาม', 'มาเล่นเพิ่ม', 'กลับบ้านไป', 'คน']]);
+      const words = [
+        { q: `อะตอมมีเงิน ${have} บาท ต้องการซื้อ${shopItem}ราคา ${price} บาท อะตอมต้องหาเงินเพิ่มกี่บาท<div class="ansline">ประโยคสัญลักษณ์<span class="blank lg"></span>ตอบ<span class="blank sm"></span>บาท</div>`, ans: `${price} - ${have} = ${price - have} บาท` },
+        { q: `มี${birds[0]}${birds[1]} ${s1} ${birds[4]} ${birds[2]}อีก ${s2} ${birds[4]} ${birds[3]} ${s3} ${birds[4]} เหลือ${birds[0]}กี่${birds[4]}<div class="ansline">ประโยคสัญลักษณ์<span class="blank lg"></span>ตอบ<span class="blank sm"></span>${birds[4]}</div>`, ans: `${s1} + ${s2} - ${s3} = ${s1 + s2 - s3} ${birds[4]}` }
+      ];
+
+      return [
+        { type: 'html', inst: 'จงหาคำตอบ', html: calcHtml, answers: calc.map((c, i) => `${i + 1}) ${c[0]} = ${c[1]}`) },
+        { type: 'fill', inst: 'จงเติมคำตอบให้ถูกต้อง', items: facts },
+        { type: 'fill', inst: 'จงเขียนประโยคสัญลักษณ์และหาคำตอบ', items: words }
+      ];
+    }
+
+    function genMath(ctx) {
+      const usedTemplatesNow = new Set();
+      const usedPairsNow = new Set();
+      const shortSpec = [
+        { cat: 'add_more', op: 'add' }, { cat: 'sub_remove', op: 'sub' }, { cat: 'add_compare_more', op: 'add' },
+        { cat: 'sub_part_whole', op: 'sub' }, { cat: 'sub_compare_more', op: 'sub' }, { cat: 'sub_compare_less', op: 'sub' },
+        { cat: 'add_more', op: 'add' }, { cat: 'sub_remove', op: 'sub' }
+      ];
+      const mk = (spec, idx) => {
+        const t = drawTemplate(spec.cat, usedTemplatesNow);
+        const nums = generateNumbers(spec.op, usedPairsNow);
+        const res = spec.op === 'add' ? nums.a + nums.b : nums.a - nums.b;
+        return {
+          num: idx + 1,
+          text: t.tpl(nums.a, nums.b),
+          unit: t.unit,
+          art: spec.art,
+          ans: `${nums.a} ${spec.op === 'add' ? '+' : '-'} ${nums.b} = ${res} ${t.unit}`
+        };
+      };
+      const shortItems = shortSpec.map(mk);
+      const longSpec = [
+        { cat: 'add_more', op: 'add', art: ILLUSTRATIONS.car },
+        { cat: 'sub_part_whole', op: 'sub', art: ILLUSTRATIONS.apple },
+        { cat: 'sub_remove', op: 'sub', art: ILLUSTRATIONS.balloons },
+        { cat: 'add_compare_more', op: 'add', art: ILLUSTRATIONS.book },
+        { cat: 'sub_compare_less', op: 'sub', art: ILLUSTRATIONS.chick },
+        { cat: 'sub_compare_more', op: 'sub', art: ILLUSTRATIONS.fish }
+      ];
+      const longItems = longSpec.map(mk);
+      lastRoundTemplateIds.clear();
+      usedTemplatesNow.forEach(id => lastRoundTemplateIds.add(id));
+      lastRoundNumberPairs = usedPairsNow;
+
+      const shortHtml = shortItems.map(item => `<div class="short-problem-item">
+          <div class="problem-question">${item.num}. ${item.text}</div>
+          <div class="short-answer-line"><span>ประโยคสัญลักษณ์</span><span class="blank-line blank-equation"></span><span>ตอบ</span><span class="blank-line blank-short-ans"></span><span>${item.unit}</span></div>
+        </div>`).join('');
+
+      const page1 = pageShell(`<div>
+          <div class="section-banner-row">${STAR_SVG}<div class="section-banner">จงเขียนประโยคสัญลักษณ์และหาคำตอบ</div>${STAR_SVG}</div>
+          <div class="short-problems-list">${shortHtml}</div>
+          <div class="section-banner-row" style="margin-top: 4px;"><div class="section-banner">จงเขียนประโยคสัญลักษณ์และแสดงวิธีทำ</div></div>
+          <div class="sheet1-long-problems">${longItems.slice(0, 2).map(i => buildLongProblemHtml(i.num, i.text, i.art)).join('')}</div>
+        </div>`, 1);
+
+      const page2 = pageShell(`<div class="page2-problems">${longItems.slice(2).map(i => buildLongProblemHtml(i.num, i.text, i.art)).join('')}</div>${FOOTER_RAINBOW}`, 2);
+
+      const s3 = generateSheet3Problems();
+      const page3 = pageShell(`<div class="sheet3-inner-wrap">
+          <div class="section-banner-row">${STAR_SVG}<div class="section-banner">จงเติมคำตอบให้ถูกต้อง</div>${STAR_SVG}</div>
+          <div class="sheet3-problems-list">${s3.map((it, idx) => `<div class="sheet3-problem-item">
+              <div class="problem-question">${idx + 1}. ${it.q}</div>
+              <div class="sheet3-ans-row"><span class="ans-underline-label">ตอบ</span><span class="blank-line sheet3-blank-ans"></span></div>
+            </div>`).join('')}</div>
+        </div>${FOOTER_SUN}`, 3);
+
+      ctx.answers.push({ title: 'แผ่นที่ 1 · ประโยคสัญลักษณ์', items: shortItems.map(i => `${i.num}) ${i.ans}`) });
+      ctx.answers.push({ title: 'แผ่นที่ 1–2 · แสดงวิธีทำ', items: longItems.map(i => `${i.num}) ${i.ans}`) });
+      ctx.answers.push({ title: 'แผ่นที่ 3 · เติมคำตอบ', items: s3.map((it, i) => `${i + 1}) ${it.a}`) });
+
+      ctx.partNo = 0;
+      ctx.answers.push({ title: 'แผ่นที่ 4', items: [] });
+      const page4 = renderGenericPage({ header: true, topic: 'แนวข้อสอบกลางภาค', sections: mathMidtermSections() }, ctx, 4);
+      return [page1, page2, page3, page4];
+    }
+
+    /* =====================================================================
+       2) Mathematics IEP
+       ===================================================================== */
+    function clockSvg(h, half) {
+      const cx = 50, cy = 50;
+      const nums = Array.from({ length: 12 }, (_, i) => {
+        const n = i + 1, ang = (n * 30 - 90) * Math.PI / 180;
+        return `<text x="${cx + 36 * Math.cos(ang)}" y="${cy + 36 * Math.sin(ang) + 4}" text-anchor="middle" font-size="11" font-family="Sarabun, sans-serif" fill="#111827" stroke="none">${n}</text>`;
+      }).join('');
+      const hourAng = ((h % 12) + (half ? 0.5 : 0)) * 30 - 90;
+      const minAng = (half ? 180 : 0) - 90;
+      const hand = (ang, len, w) => {
+        const r = ang * Math.PI / 180;
+        return `<line x1="${cx}" y1="${cy}" x2="${cx + len * Math.cos(r)}" y2="${cy + len * Math.sin(r)}" stroke-width="${w}"/>`;
+      };
+      return `<svg viewBox="0 0 100 100" fill="none" stroke="#111827" stroke-linecap="round" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" stroke-width="2.4" fill="#fff"/>${nums}
+        ${hand(hourAng, 20, 4)}${hand(minAng, 31, 2.5)}<circle cx="50" cy="50" r="2.5" fill="#111827"/></svg>`;
+    }
+
+    function genMathIEP(ctx) {
+      // Part 1: repeated addition -> multiplication
+      const groups = shuffle([2, 3, 4, 5, 6, 10]).slice(0, 4).map(size => ({ size, count: randInt(2, 5) }));
+      const p1Html = groups.map((g, i) => `<div class="group-row">
+          <div>${i + 1}) ${Array(g.count).fill(g.size).join(' + ')} = <span class="blank sm"></span></div>
+          <div class="sub">There are <span class="blank sm"></span> groups of <span class="blank sm"></span>.
+            &nbsp; Multiplication: <span class="blank sm"></span> × <span class="blank sm"></span> = <span class="blank sm"></span></div>
+        </div>`).join('');
+      const p1Ans = groups.map((g, i) => `${i + 1}) ${g.size * g.count}; ${g.count} groups of ${g.size}; ${g.count} × ${g.size} = ${g.size * g.count}`);
+
+      // Part 2: number sense in English
+      const d1a = randInt(60, 98), d1b = randInt(15, d1a - 20);
+      const d2a = randInt(50, 95), d2b = randInt(12, d2a - 15);
+      const e1 = randInt(21, 99), e2 = randInt(21, 99);
+      const w1 = randInt(21, 99), w2 = randInt(21, 99);
+      const n1 = randInt(21, 99), n2 = randInt(21, 99);
+      const setS = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
+      const setG = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
+      const exp = n => n % 10 ? `${n - n % 10} + ${n % 10}` : `${n} + 0`;
+      const p2 = [
+        { q: `What is the difference between ${d1a} and ${d1b}? &nbsp;Answer {_}`, ans: String(d1a - d1b) },
+        { q: `What is the difference between ${d2a} and ${d2b}? &nbsp;Answer {_}`, ans: String(d2a - d2b) },
+        { q: `Write ${e1} in expanded form {__}`, ans: exp(e1) },
+        { q: `Write ${e2} in expanded form {__}`, ans: exp(e2) },
+        { q: `Write ${w1} in words {__}`, ans: numberToEnglish(w1) },
+        { q: `Write ${w2} in words {__}`, ans: numberToEnglish(w2) },
+        { q: `Write <i>${numberToEnglish(n1)}</i> in numeral {_}`, ans: String(n1) },
+        { q: `Write <i>${numberToEnglish(n2)}</i> in numeral {_}`, ans: String(n2) },
+        { q: `${setS.join(' &nbsp; ')} &nbsp; Which number is the smallest? {_}`, ans: String(Math.min(...setS)) },
+        { q: `${setG.join(' &nbsp; ')} &nbsp; Which number is the greatest? {_}`, ans: String(Math.max(...setG)) }
+      ];
+
+      // Part 3: telling time (o'clock / half past)
+      const hours = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 6);
+      const clocks = hours.map((h, i) => {
+        const half = i % 2 === 1;
+        const label = half ? `half past ${h}` : `${h} o'clock`;
+        let other = pickOne(hours.filter(x => x !== h).concat([(h % 12) + 1]));
+        const wrong = half ? `half past ${other}` : `${other} o'clock`;
+        const opts = shuffle([label, wrong]);
+        return { h, half, label, opts };
+      });
+      const clockHtml = `<div class="clock-grid">${clocks.map((c, i) => `<div class="clock-item">${clockSvg(c.h, c.half)}
+          <div>${i + 1}. What time is it?<br><span class="paren">( ${c.opts.join(' / ')} )</span><br>Answer <span class="blank"></span></div></div>`).join('')}</div>`;
+
+      return [
+        { header: true, topic: 'Multiplication · Numbers', sections: [
+          { type: 'html', inst: 'Complete the following.', short: 'Repeated addition', html: `<div class="items">${p1Html}</div>`, answers: p1Ans },
+          { type: 'fill', inst: 'Fill the correct answer in the blanks.', short: 'Numbers', items: p2.slice(0, 6) }
+        ] },
+        { sections: [
+          { type: 'fill', inst: 'Fill the correct answer in the blanks.', short: 'Numbers', items: p2.slice(6), startAt: 7 },
+          { type: 'html', inst: 'Look at the clock and write the time.', short: 'Time', html: clockHtml, answers: clocks.map((c, i) => `${i + 1}) ${c.label}`) }
+        ] }
+      ];
+    }
+
+    /* =====================================================================
+       3) ภาษาจีน — Unit 7 ครอบครัว
+       ===================================================================== */
+    const CN_FAMILY = [
+      { hz: '爸爸', py: 'bàba', th: 'คุณพ่อ' },
+      { hz: '妈妈', py: 'māma', th: 'คุณแม่' },
+      { hz: '哥哥', py: 'gēge', th: 'พี่ชาย' },
+      { hz: '姐姐', py: 'jiějie', th: 'พี่สาว' },
+      { hz: '弟弟', py: 'dìdi', th: 'น้องชาย' },
+      { hz: '妹妹', py: 'mèimei', th: 'น้องสาว' }
+    ];
+
+    function genChinese(ctx) {
+      const order1 = shuffle(CN_FAMILY);
+      const p1 = { type: 'fill', inst: 'ให้นักเรียนเขียนพินอินให้ตรงกับตัวอักษรจีน', short: 'พินอิน',
+        bank: shuffle(CN_FAMILY.map(w => w.py)), cols: 2,
+        items: order1.map(w => ({ q: `<span class="hz">${w.hz}</span> &nbsp;{_}`, ans: w.py })) };
+
+      const order2 = shuffle(CN_FAMILY);
+      const meaningOrder = shuffle(CN_FAMILY);
+      const bank2 = meaningOrder.map((w, i) => `${TH_LABELS[i]}. ${w.th}`);
+      const p2 = { type: 'fill', inst: 'นำตัวอักษร ก–ฉ ของคำแปลมาเติมให้ตรงกับพินอิน', short: 'คำแปล', bank: bank2, cols: 2,
+        items: order2.map(w => ({ q: `${w.py} &nbsp;= {_s}`, ans: `${TH_LABELS[meaningOrder.indexOf(w)]} (${w.th})` })) };
+
+      const dem = [{ hz: '这', py: 'Zhè', th: 'นี่' }, { hz: '那', py: 'Nà', th: 'นั่น' }];
+      const p3Items = shuffle(CN_FAMILY).slice(0, 4).map(w => {
+        const d = pickOne(dem), od = dem.find(x => x !== d);
+        const other = pickOne(CN_FAMILY.filter(x => x !== w));
+        const sentence = `<span class="hz">${d.hz}是我的${w.hz}。</span> (${d.py} shì wǒ de ${w.py}.)`;
+        return mcq(sentence, [`${d.th}คือ${w.th}ของฉัน`, `${d.th}คือ${other.th}ของฉัน`, `${od.th}คือ${w.th}ของฉัน`]);
+      });
+      const p3 = { type: 'mcq', inst: 'อ่านประโยคภาษาจีน แล้วเลือกความหมายที่ถูกต้อง', short: 'ประโยค', items: p3Items };
+
+      const p4Items = shuffle(CN_FAMILY).map(w => {
+        const ok = Math.random() < 0.5;
+        const shown = ok ? w.th : pickOne(CN_FAMILY.filter(x => x !== w)).th;
+        return { q: `<span class="hz">${w.hz}</span> &nbsp;= ${shown}`, ans: ok };
+      });
+      const p4 = { type: 'tf', inst: 'ดูตัวอักษรจีนและคำแปล ถ้าถูกเขียน ✓ ถ้าผิดเขียน ✗', short: 'ถูก/ผิด', items: p4Items, cols: 2 };
+
+      const p5 = { type: 'fill', inst: 'เขียนคำแปลภาษาไทยของตัวอักษรจีน', short: 'คำแปล', cols: 2,
+        items: shuffle(CN_FAMILY).map(w => ({ q: `<span class="hz">${w.hz}</span> (${w.py}) {_}`, ans: w.th })) };
+      return [
+        { header: true, topic: 'Unit 7 第七课 ครอบครัวของฉัน', sections: [p1, p2] },
+        { sections: [p3, p5, p4] }
+      ];
+    }
+
+    /* =====================================================================
+       4) Essential English IEP — There is / There are
+       ===================================================================== */
+    const EN_THINGS = [
+      { s: 'a ball', p: 'balls' }, { s: 'a pencil', p: 'pencils' }, { s: 'a book', p: 'books' },
+      { s: 'an apple', p: 'apples' }, { s: 'a cup', p: 'cups' }, { s: 'a cat', p: 'cats' },
+      { s: 'a teddy bear', p: 'teddy bears' }, { s: 'an egg', p: 'eggs' }, { s: 'an orange', p: 'oranges' },
+      { s: 'a toy car', p: 'toy cars' }, { s: 'a dog', p: 'dogs' }, { s: 'a ruler', p: 'rulers' }
+    ];
+    const EN_PLACES = ['on the table', 'under the chair', 'in the box', 'next to the bag', 'on the bed', 'behind the door', 'in the basket', 'between the books'];
+    const EN_COUNT = ['two', 'three', 'four', 'five', 'many'];
+    const SCENE_POOL = [
+      { s: 'a cat', p: 'cats', any: 'any cats', e: '🐱' }, { s: 'a dog', p: 'dogs', any: 'any dogs', e: '🐶' },
+      { s: 'an apple', p: 'apples', any: 'any apples', e: '🍎' }, { s: 'a banana', p: 'bananas', any: 'any bananas', e: '🍌' },
+      { s: 'a cake', p: 'cakes', any: 'any cakes', e: '🍰' }, { s: 'an egg', p: 'eggs', any: 'any eggs', e: '🥚' },
+      { s: 'a carrot', p: 'carrots', any: 'any carrots', e: '🥕' }, { s: 'a fish', p: 'fish', any: 'any fish', e: '🐟' },
+      { s: 'a spoon', p: 'spoons', any: 'any spoons', e: '🥄' }, { s: 'a tomato', p: 'tomatoes', any: 'any tomatoes', e: '🍅' }
+    ];
+
+    function genEnglish(ctx) {
+      const things = pickFresh('eng-things', EN_THINGS, 12, x => x.s);
+      const p1Items = things.slice(0, 10).map((t, i) => {
+        const plural = i % 2 === 1 ? Math.random() < 0.8 : Math.random() < 0.2;
+        const place = pickOne(EN_PLACES);
+        return plural
+          ? { q: `{_} ${pickOne(EN_COUNT)} ${t.p} ${place}.`, ans: 'There are' }
+          : { q: `{_} ${t.s} ${place}.`, ans: 'There is' };
+      });
+      const p1 = { type: 'fill', inst: 'Write "There is" or "There are".', short: 'There is / There are', items: shuffle(p1Items) };
+
+      const p2Items = shuffle(EN_THINGS).slice(0, 6).map((t, i) => {
+        const plural = i % 2 === 0;
+        const place = pickOne(EN_PLACES);
+        return plural
+          ? { q: `______ ${pickOne(['any', 'two', 'three'])} ${t.p} ${place}?`, choices: ['Is there', 'Are there'], ans: 'Are there' }
+          : { q: `______ ${t.s} ${place}?`, choices: ['Is there', 'Are there'], ans: 'Is there' };
+      });
+      const p2 = { type: 'choice', inst: 'Circle the correct answer.', short: 'Is there / Are there', items: shuffle(p2Items) };
+
+      // Scene questions
+      const objs = shuffle(SCENE_POOL).slice(0, 6);
+      const counts = shuffle([0, 0, 1, 1, randInt(2, 4), randInt(2, 4)]);
+      const sceneObjs = objs.map((o, i) => ({ ...o, n: counts[i] }));
+      const shown = sceneObjs.filter(o => o.n > 0);
+      const sceneHtml = `<div class="scene">${shown.map(o => `<div class="obj"><span class="emo">${o.e.repeat(o.n)}</span><span>${o.n === 1 ? o.s : o.n + ' ' + o.p}</span></div>`).join('')}</div>
+        <div class="bank"><span>Yes, there is.</span><span>Yes, there are.</span><span>No, there isn't.</span><span>No, there aren't.</span></div>`;
+      const p3Items = shuffle(sceneObjs).map(o => {
+        if (o.n === 1) return { q: `{_} ${o.s} in the kitchen? &nbsp;{__}`, ans: 'Is there — Yes, there is.' };
+        if (o.n > 1) return { q: `{_} ${o.any} in the kitchen? &nbsp;{__}`, ans: 'Are there — Yes, there are.' };
+        return Math.random() < 0.5
+          ? { q: `{_} ${o.s} in the kitchen? &nbsp;{__}`, ans: "Is there — No, there isn't." }
+          : { q: `{_} ${o.any} in the kitchen? &nbsp;{__}`, ans: "Are there — No, there aren't." };
+      });
+      const p3 = { type: 'fill', inst: 'Look at the kitchen. Write "Is there" or "Are there" and answer.', short: 'In the kitchen', pre: sceneHtml, items: p3Items };
+
+      const rules = `<div class="rule-box">
+        <div><b>There is</b> + singular noun.<br>There is a pencil on the table.</div>
+        <div><b>There are</b> + plural noun.<br>There are two pencils on the table.</div>
+        <div><b>Is there</b> + singular noun?<br>Yes, there is. / No, there isn't.</div>
+        <div><b>Are there</b> + plural noun?<br>Yes, there are. / No, there aren't.</div>
+      </div>`;
+
+      return [
+        { header: true, topic: 'There is / There are / Is there...? / Are there...?', sections: [
+          { ...p1, pre: rules }
+        ], after: '' },
+        { sections: [p2, p3] }
+      ];
+    }
+
+    /* =====================================================================
+       5) ประวัติศาสตร์ — เอกลักษณ์ชาติไทย
+       ===================================================================== */
+    const HIS_MCQ = [
+      ['ธงชาติไทย เรียกอีกอย่างว่าอะไร', 'ธงไตรรงค์', 'ธงอาเซียน', 'ธงช้างเผือก'],
+      ['สีน้ำเงินในธงชาติไทย หมายถึงข้อใด', 'พระมหากษัตริย์', 'ชาติ', 'ศาสนา'],
+      ['สีแดงในธงชาติไทย หมายถึงข้อใด', 'ชาติ', 'ศาสนา', 'พระมหากษัตริย์'],
+      ['สีขาวในธงชาติไทย หมายถึงข้อใด', 'ศาสนา', 'ชาติ', 'พระมหากษัตริย์'],
+      ['ข้อใดเป็นเอกลักษณ์ไทย', 'อักษรไทย', 'ซูชิ', 'พิซซ่า'],
+      ['ข้อใดเป็นการทักทายแบบไทย', 'การไหว้', 'การจับมือ', 'การโบกมือ'],
+      ['เพลงชาติไทยบรรเลงเวลาใด', '08.00 น. และ 18.00 น.', '07.00 น. และ 17.00 น.', '09.00 น. และ 19.00 น.'],
+      ['เมื่อได้ยินเพลงชาติไทย ควรทำอย่างไร', 'ยืนตรง', 'เดินเล่น', 'คุยกับเพื่อน'],
+      ['ข้อใดเป็นตราแผ่นดินของไทย', 'ตราครุฑ', 'รูปช้าง', 'รูปดอกไม้'],
+      ['ดอกไม้ประจำชาติไทยคือดอกอะไร', 'ดอกราชพฤกษ์', 'ดอกมะลิ', 'ดอกเข็ม'],
+      ['ข้อใดคือศูนย์รวมจิตใจของคนไทย', 'พระมหากษัตริย์', 'ตำรวจ', 'คุณครู'],
+      ['ข้อใดไม่ใช่สถาบันหลักของชาติไทย', 'อาหารไทย', 'ชาติ', 'ศาสนา'],
+      ['การเคารพธงชาติช่วยปลูกฝังเรื่องใด', 'ความรักชาติ', 'ความซื่อสัตย์', 'ความพยายาม'],
+      ['ข้อใดเป็นการอนุรักษ์ภาษาไทย', 'อ่านเขียนให้ถูกต้อง', 'สะกดคำผิด', 'ไม่สนใจภาษาไทย'],
+      ['แผนที่ประเทศไทยมีลักษณะคล้ายสิ่งใด', 'ขวานโบราณ', 'ธนู', 'ลูกโป่ง'],
+      ['ประเทศไทยอยู่ในทวีปใด', 'เอเชีย', 'แอฟริกา', 'ยุโรป'],
+      ['อาหารไทยในข้อใดเป็นที่รู้จักไปทั่วโลก', 'ต้มยำกุ้ง', 'แฮมเบอร์เกอร์', 'พิซซ่า'],
+      ['ข้อใดเป็นประเพณีไทย', 'ลอยกระทง', 'ฮาโลวีน', 'เทศกาลโคมไฟจีน'],
+      ['ธงชาติไทยมีกี่สี', '3 สี', '2 สี', '5 สี'],
+      ['สัตว์ประจำชาติไทยคือสัตว์ใด', 'ช้าง', 'เสือ', 'ม้า'],
+      ['ภาษาประจำชาติไทยคือภาษาใด', 'ภาษาไทย', 'ภาษาอังกฤษ', 'ภาษาจีน'],
+      ['ประมุขของประเทศไทยคือใคร', 'พระมหากษัตริย์', 'นายกรัฐมนตรี', 'ผู้ใหญ่บ้าน'],
+      ['ชุดประจำชาติของไทยคือข้อใด', 'ชุดไทย', 'ชุดกิโมโน', 'ชุดคาวบอย'],
+      ['กีฬาในข้อใดเป็นเอกลักษณ์ของไทย', 'มวยไทย', 'ซูโม่', 'เบสบอล']
+    ];
+    const HIS_TF = [
+      ['ธงชาติไทยมี 3 สี คือ แดง ขาว น้ำเงิน', true], ['การไหว้เป็นมารยาทของคนไทย', true],
+      ['การเคารพธงชาติเป็นหน้าที่ของคนไทยทุกคน', true], ['ธงชาติไทยมีชื่อว่า “ธงไตรรงค์”', true],
+      ['เด็กไทยควรรักชาติ ศาสนา พระมหากษัตริย์', true], ['พระมหากษัตริย์ทรงเป็นประมุขของประเทศ', true],
+      ['คนไทยควรรักและภูมิใจในความเป็นไทย', true], ['คนไทยควรภาคภูมิใจในภาษาไทย', true],
+      ['เพลงชาติไทยบรรเลงเวลา 08.00 น. และ 18.00 น.', true], ['ช้างเป็นสัตว์ประจำชาติไทย', true],
+      ['ดอกราชพฤกษ์เป็นดอกไม้ประจำชาติไทย', true],
+      ['สีแดงในธงชาติไทย หมายถึง ศาสนา', false], ['เมื่อได้ยินเพลงชาติควรนั่งลง', false],
+      ['ดอกดาวเรืองคือดอกไม้ประจำชาติไทย', false], ['คนไทยไม่ต้องอนุรักษ์ภาษาไทย', false],
+      ['ธงชาติไทยมี 5 สี', false], ['การเขียนภาษาไทยผิด ๆ ถูก ๆ เป็นการอนุรักษ์ภาษาไทย', false],
+      ['ประเทศไทยอยู่ในทวีปยุโรป', false], ['การจับมือเป็นการทักทายแบบไทย', false],
+      ['สีขาวในธงชาติไทย หมายถึง พระมหากษัตริย์', false]
+    ];
+    const HIS_ID = [
+      ['ธงชาติไทย', true], ['อักษรไทย', true], ['ต้มยำกุ้ง', true], ['ประเพณีลอยกระทง', true], ['การไหว้', true],
+      ['แผนที่ประเทศไทย', true], ['มวยไทย', true], ['ชุดไทย', true], ['ตราครุฑ', true],
+      ['พิซซ่า', false], ['จับมือทักทาย', false], ['แฮมเบอร์เกอร์', false], ['ซูชิ', false], ['ชุดกิโมโน', false], ['ฮาโลวีน', false]
+    ];
+
+    function genHistory(ctx) {
+      const idTrue = pickFresh('his-id-t', HIS_ID.filter(x => x[1]), 5, x => x[0]);
+      const idFalse = pickFresh('his-id-f', HIS_ID.filter(x => !x[1]), 3, x => x[0]);
+      const p1 = { type: 'choice', inst: 'วงกลมคำตอบว่าสิ่งต่อไปนี้ เป็น หรือ ไม่ใช่ เอกลักษณ์ไทย', short: 'เอกลักษณ์ไทย', cols: 2,
+        items: shuffle([...idTrue, ...idFalse]).map(x => ({ q: x[0], choices: ['ใช่', 'ไม่ใช่'], ans: x[1] ? 'ใช่' : 'ไม่ใช่' })) };
+      const m = pickFresh('his-mcq', HIS_MCQ, 14, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      const tf = pickFresh('his-tf', HIS_TF, 10, x => x[0]).map(x => ({ q: x[0], ans: x[1] }));
+      return [
+        { header: true, topic: 'เอกลักษณ์ชาติไทย', sections: [
+          p1,
+          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 7) }
+        ] },
+        { sections: [
+          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง (ต่อ)', short: 'เลือกตอบ', items: m.slice(7), startAt: 8 },
+          { type: 'tf', inst: 'เขียน ✓ หน้าข้อความที่ถูกต้อง และ ✗ หน้าข้อความที่ไม่ถูกต้อง', short: 'ถูก/ผิด', items: tf }
+        ] }
+      ];
+    }
+
+    /* =====================================================================
+       6) สังคมศึกษา ศาสนา และวัฒนธรรม
+       ===================================================================== */
+    const SOC_DEF = [
+      ['ห้องสมุด', 'เป็นที่เก็บหนังสือ ให้บริการอ่านและยืม–คืนหนังสือ'],
+      ['คุณครู', 'มีหน้าที่สอนหนังสือ ให้ความรู้คู่คุณธรรม'],
+      ['พ่อแม่', 'เป็นผู้ให้กำเนิดและเลี้ยงดูลูก'],
+      ['โรงเรียน', 'เป็นสถานที่จัดการเรียนการสอนและเป็นแหล่งเรียนรู้ของนักเรียน'],
+      ['ประชาธิปไตย', 'การที่ทุกคนมีส่วนร่วมแสดงความคิดเห็น เช่น การเลือกหัวหน้าห้อง'],
+      ['ห้องพยาบาล', 'สถานที่ดูแลนักเรียนเมื่อเจ็บป่วยในโรงเรียน'],
+      ['ผู้อำนวยการ', 'เป็นผู้นำและผู้บริหารของโรงเรียน'],
+      ['ภารโรง', 'มีหน้าที่ดูแลรักษาความสะอาดของโรงเรียน'],
+      ['ตลาด', 'สถานที่ซื้อขายแลกเปลี่ยนสินค้า'],
+      ['เงิน', 'สื่อกลางในการแลกเปลี่ยนสินค้าและบริการ'],
+      ['ผู้บริโภค', 'ผู้ที่ซื้อสินค้าและบริการมาใช้'],
+      ['ลูกพี่ลูกน้อง', 'ลูกของลุง ป้า น้า อา']
+    ];
+    const SOC_MCQ = [
+      ['ใครคือผู้ที่สอนหนังสือในโรงเรียน', 'คุณครู', 'แม่ครัว', 'ยาม'],
+      ['ใครมีหน้าที่หารายได้เลี้ยงดูครอบครัว', 'พ่อแม่', 'ลูก', 'เพื่อนบ้าน'],
+      ['สถานที่ยืม–คืนหนังสือในโรงเรียน คือที่ใด', 'ห้องสมุด', 'ห้างสรรพสินค้า', 'ตลาด'],
+      ['ใครมีหน้าที่ดูแลรักษาความสะอาดของโรงเรียน', 'ภารโรง', 'แม่ครัว', 'ยาม'],
+      ['ข้อใดเป็นสินค้า', 'หนังสือเรียน', 'ช่างตัดผม', 'การสอนของคุณครู'],
+      ['ข้อใดไม่ใช่การบริการ', 'โต๊ะเรียน', 'คุณครูสอนหนังสือ', 'ตำรวจดูแลการจราจร'],
+      ['สื่อกลางในการแลกเปลี่ยนสินค้าและบริการ คือข้อใด', 'เงิน', 'ของฝาก', 'ของขวัญ'],
+      ['สิ่งที่มนุษย์ต้องการขั้นพื้นฐาน เรียกว่าอะไร', 'ปัจจัย 4', 'ของเล่น', 'สินค้าราคาแพง'],
+      ['ข้อใดเป็นปัจจัย 4', 'อาหาร', 'ของเล่น', 'โทรศัพท์มือถือ'],
+      ['หลักปรัชญาของเศรษฐกิจพอเพียง สอนเรื่องใด', 'ความพอประมาณ', 'ความฟุ่มเฟือย', 'ความยากจน'],
+      ['แรงงานได้รับค่าตอบแทนเป็นสิ่งใด', 'ค่าจ้าง/เงินเดือน', 'กำไร', 'ของขวัญ'],
+      ['ผู้ที่ซื้อสินค้ามาใช้ เรียกว่าอะไร', 'ผู้บริโภค', 'ผู้ผลิต', 'แรงงาน'],
+      ['ควรเลือกซื้อสินค้าโดยคำนึงถึงสิ่งใด', 'ความจำเป็น', 'ความอยากได้', 'ซื้อตามเพื่อน'],
+      ['ครอบครัวที่อบอุ่นและมีความสุข ควรเป็นอย่างไร', 'รักใคร่ช่วยเหลือกัน', 'ทะเลาะกัน', 'ต่างคนต่างอยู่'],
+      ['เราควรปฏิบัติตนเป็นสมาชิกที่ดีของห้องเรียนอย่างไร', 'ช่วยกันรักษาความสะอาด', 'ขีดเขียนโต๊ะเรียน', 'วิ่งเล่นในห้องเรียน'],
+      ['ข้อใดเป็นการปฏิบัติต่อเพื่อนที่ดีที่สุด', 'สอนการบ้านเพื่อน', 'ให้เพื่อนลอกการบ้าน', 'ชวนเพื่อนคุยขณะเรียน'],
+      ['ใครเป็นผู้นำในระดับโรงเรียน', 'ผู้อำนวยการโรงเรียน', 'หัวหน้าห้อง', 'รองหัวหน้าห้อง'],
+      ['ข้อใดเป็นการใช้สินค้าอย่างคุ้มค่า', 'ใช้สมุดจนหมดทั้งเล่ม', 'ฉีกสมุดเล่น', 'ทำดินสอหายบ่อย ๆ'],
+      ['ข้อใดแสดงว่าทำงานอย่างสุจริต', 'ทำงานถูกกฎหมาย', 'ทำงานผิดกฎหมาย', 'ทำงานที่ทำให้ผู้อื่นเดือดร้อน'],
+      ['ข้อใดเป็นการทำงานที่ก่อให้เกิดรายได้', 'รับจ้างเย็บผ้า', 'กวาดบ้านตัวเอง', 'รดน้ำต้นไม้ที่บ้าน'],
+      ['ข้อใดเป็นการทำงานที่ไม่ก่อให้เกิดรายได้', 'ทำความสะอาดบ้านตัวเอง', 'ช่างตัดผม', 'รับราชการ'],
+      ['ข้อใดคือสิ่งตอบแทนจากการทำงาน', 'รายได้', 'รายจ่าย', 'หนี้สิน'],
+      ['ลูกของลุง ป้า น้า อา เรียกว่าอะไร', 'ลูกพี่ลูกน้อง', 'น้อง', 'หลาน'],
+      ['คนที่เกิดหลังเรา (พ่อแม่เดียวกัน) เรียกว่าอะไร', 'น้อง', 'พี่', 'ลุง'],
+      ['เมื่อทำผิดและได้รับการตักเตือน ควรพูดว่าอะไร', 'ขอโทษ', 'ขอบคุณ', 'ไม่เป็นไร'],
+      ['ข้อใดเป็นบทบาทของนักเรียน', 'ตั้งใจเรียน', 'อบรมสั่งสอน', 'หารายได้'],
+      ['การรักษาความสะอาดห้องเรียน เป็นหน้าที่ของใคร', 'นักเรียนทุกคน', 'ภารโรงคนเดียว', 'คุณครูคนเดียว'],
+      ['การเลือกหัวหน้าห้องแบบประชาธิปไตย ควรทำอย่างไร', 'ให้ทุกคนลงคะแนนเสียง', 'ครูเลือกเองคนเดียว', 'ให้คนที่ตัวโตที่สุดเป็น']
+    ];
+
+    function genSocial(ctx) {
+      const defs = pickFresh('soc-def', SOC_DEF, 5, x => x[0]);
+      const p1 = { type: 'fill', inst: 'จงนำคำในกรอบมาเติมให้ได้ใจความสมบูรณ์', short: 'เติมคำ',
+        bank: shuffle(defs.map(d => d[0])),
+        items: defs.map(d => ({ q: `{_} ${d[1]}`, ans: d[0] })) };
+      const m = pickFresh('soc-mcq', SOC_MCQ, 18, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      return [
+        { header: true, topic: 'ครอบครัว โรงเรียน สินค้าและบริการ', sections: [
+          p1,
+          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 7) }
+        ] },
+        { sections: [
+          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง (ต่อ)', short: 'เลือกตอบ', items: m.slice(7), startAt: 8 }
+        ] }
+      ];
+    }
+
+    /* =====================================================================
+       7) ภาษาไทย (การเขียนและหลักภาษา) — คำคล้องจอง, มาตราตัวสะกด
+       ===================================================================== */
+    const TH_RHYME3 = [
+      ['พ่อพายเรือ', 'เหนือลำคลอง'], ['แม่ซื้อปลา', 'มาทำแกง'], ['ยายขายไข่', 'ไก่ตัวใหญ่'],
+      ['ตั้งใจเรียน', 'เขียนหนังสือ'], ['แม่ปลูกผัก', 'รักต้นไม้'], ['พ่อยกมือ', 'ถือของขวัญ'],
+      ['เด็กตัวขาว', 'ดาวบนฟ้า'], ['กินข้าวต้ม', 'ส้มเขียวหวาน'], ['ไปทะเล', 'เห่เรือใบ'],
+      ['เด็กหัวเราะ', 'เจาะกระดาษ'], ['เสื้อสีเหลือง', 'เมืองเชียงใหม่'], ['จานตกแตก', 'แยกเป็นชิ้น'],
+      ['จับดินสอ', 'ขอเงินพ่อ'], ['อยู่บางกรวย', 'มวยไทยเก่ง'], ['ไม่อยากตื่น', 'ผืนผ้าใบ'],
+      ['ไปดูนา', 'ปลาในคลอง'], ['แมวกินปลา', 'หมาเฝ้าบ้าน'], ['ช่วยแม่ล้าง', 'จานชามสะอาด']
+    ];
+    const TH_RHYME2 = [
+      ['ยิ้มแย้ม', 'แจ่มใส'], ['นักเรียน', 'เขียนอ่าน'], ['พักผ่อน', 'นอนหลับ'], ['เจ็บไข้', 'ได้ป่วย'],
+      ['ชำรุด', 'ทรุดโทรม'], ['รุ่งเรือง', 'เมืองทอง'], ['ขยัน', 'หมั่นเพียร']
+    ];
+    const TH_RHYME_GROUPS = [
+      ['พัก', 'หัก', 'รัก', 'ผัก', 'ตัก'], ['ตา', 'ปลา', 'มา', 'ขา', 'นา'], ['ดี', 'มี', 'ปี', 'สี'],
+      ['ปู', 'งู', 'หู', 'ดู', 'รู'], ['ทอง', 'ของ', 'ร้อง', 'ห้อง', 'น้อง'], ['ยาย', 'ควาย', 'สาย', 'ขาย', 'ง่าย'],
+      ['กิน', 'ดิน', 'บิน', 'หิน'], ['บ้าน', 'จาน', 'งาน', 'หวาน', 'ทาน'], ['มือ', 'ถือ', 'ซื้อ', 'คือ'],
+      ['ฟัน', 'วัน', 'มัน', 'กัน'], ['ลิง', 'วิ่ง', 'ยิง', 'จริง']
+    ];
+    const TH_MATRA = {
+      'ก กา': ['ปลา', 'ตา', 'มือ', 'เสือ', 'ปู', 'ขา', 'หู', 'ม้า', 'งู', 'เรือ'],
+      'กก': ['นก', 'ผัก', 'มาก', 'ลูก', 'ปาก', 'รัก', 'บอก', 'แตก'],
+      'กด': ['มด', 'เป็ด', 'ขวด', 'รถ', 'ตัด', 'พูด', 'วัด', 'กวาด'],
+      'กบ': ['กบ', 'ตับ', 'รูป', 'ภาพ', 'ชอบ', 'จับ', 'ธูป', 'กาบ'],
+      'กน': ['บ้าน', 'จาน', 'คน', 'กิน', 'ดิน', 'ฝน', 'พาน', 'เพื่อน'],
+      'กง': ['ลิง', 'ช้าง', 'แตง', 'ทอง', 'ถุง', 'กุ้ง', 'ยุง', 'ร้อง'],
+      'กม': ['ลม', 'ส้ม', 'ชาม', 'ผม', 'แก้ม', 'ถาม', 'ตุ่ม', 'ยิ้ม'],
+      'เกย': ['ควาย', 'ยาย', 'ปุ๋ย', 'สวย', 'หอย', 'กล้วย', 'เลย', 'ขาย'],
+      'เกอว': ['แมว', 'ดาว', 'หิว', 'แก้ว', 'เขียว', 'ผิว', 'ขาว', 'เร็ว']
+    };
+
+    function genThai(ctx) {
+      const r3 = pickFresh('th-r3', TH_RHYME3, 8, x => x[0]);
+      const p1 = { type: 'fill', inst: 'จงเลือกคำคล้องจองในกรอบมาเติมให้สัมพันธ์กัน', short: 'คำคล้องจอง ๓ พยางค์',
+        bank: shuffle(r3.map(x => x[1])), cols: 2,
+        items: r3.map(x => ({ q: `${x[0]} {_}`, ans: x[1] })) };
+
+      // single-syllable rhyme MCQ + 2-syllable MCQ
+      const groups = shuffle(TH_RHYME_GROUPS);
+      const r1 = groups.slice(0, 4).map((g, i) => {
+        const [w, right] = shuffle(g);
+        const others = groups.filter(x => x !== g);
+        const d1 = pickOne(others[(i + 4) % others.length]), d2 = pickOne(others[(i + 5) % others.length]);
+        return mcq(`คำใดคล้องจองกับคำว่า “${w}”`, [right, d1, d2]);
+      });
+      const r2 = pickFresh('th-r2', TH_RHYME2, 2, x => x[0]).map(x => {
+        const wrong = shuffle(TH_RHYME2.filter(y => y !== x)).slice(0, 2).map(y => y[1]);
+        return mcq(`“${x[0]} ..........” ควรเติมคำในข้อใด`, [x[1], ...wrong]);
+      });
+      const p2 = { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกคำคล้องจอง', items: [...r1, ...r2] };
+
+      // มาตราตัวสะกด
+      const keys = Object.keys(TH_MATRA);
+      const words = shuffle(keys).slice(0, 8).map(k => [pickOne(TH_MATRA[k]), k]);
+      const p3 = { type: 'fill', inst: 'จงเขียนมาตราตัวสะกดของคำต่อไปนี้', short: 'มาตราตัวสะกด', cols: 2,
+        pre: `<div class="bank">${keys.map(k => `<span>แม่ ${k}</span>`).join('')}</div>`,
+        items: words.map(w => ({ q: `${w[0]} &nbsp;→ แม่ {_}`, ans: `แม่ ${w[1]}` })) };
+
+      const p4Items = [];
+      shuffle(keys.filter(k => k !== 'ก กา')).slice(0, 3).forEach(k => {
+        const right = pickOne(TH_MATRA[k]);
+        const others = shuffle(keys.filter(x => x !== k)).slice(0, 2).map(x => pickOne(TH_MATRA[x]));
+        p4Items.push(mcq(`คำใดสะกดด้วยแม่ ${k}`, [right, ...others]));
+      });
+      shuffle(keys).slice(0, 2).forEach(k => {
+        const same = shuffle(TH_MATRA[k]).slice(0, 3);
+        const otherKey = pickOne(keys.filter(x => x !== k));
+        const odd = pickOne(TH_MATRA[otherKey]);
+        const it = mcq(`คำในข้อใดมาตราตัวสะกดต่างจากพวก`, [odd, ...same]);
+        p4Items.push(it);
+      });
+      {
+        const k = pickOne(keys.filter(x => x !== 'ก กา'));
+        const w = pickOne(TH_MATRA[k]);
+        const right = pickOne(TH_MATRA[k].filter(x => x !== w));
+        const others = shuffle(keys.filter(x => x !== k)).slice(0, 2).map(x => pickOne(TH_MATRA[x]));
+        p4Items.push(mcq(`ข้อใดอยู่ในมาตราตัวสะกดเดียวกับคำว่า “${w}”`, [right, ...others]));
+      }
+      const p4 = { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: p4Items };
+
+      return [
+        { header: true, topic: 'คำคล้องจอง · มาตราตัวสะกด', sections: [p1, p2] },
+        { sections: [p3, p4] }
+      ];
+    }
+
+    /* =====================================================================
+       8) Science IEP — Unit 4 Colour
+       ===================================================================== */
+    const COLOUR_THINGS = [
+      ['the sun', 'yellow', 'is'], ['a carrot', 'orange', 'is'], ['a strawberry', 'red', 'is'], ['the sky', 'blue', 'is'],
+      ['grass', 'green', 'is'], ['the bananas', 'yellow', 'are'], ['a leaf', 'green', 'is'], ['a tomato', 'red', 'is'],
+      ['an eggplant', 'purple', 'is'], ['the bear', 'brown', 'is'], ['a bat', 'black', 'is'], ['milk', 'white', 'is'],
+      ['snow', 'white', 'is'], ['a pumpkin', 'orange', 'is'], ['a crow', 'black', 'is'], ['chocolate', 'brown', 'is'],
+      ['a pig', 'pink', 'is'], ['a lemon', 'yellow', 'is'], ['a frog', 'green', 'is'], ['the grapes', 'purple', 'are'],
+      ['the sea', 'blue', 'is'], ['a cloud', 'white', 'is'], ['coal', 'black', 'is'], ['a flamingo', 'pink', 'is']
+    ];
+    const COLOURS = ['red', 'blue', 'green', 'yellow', 'pink', 'orange', 'purple', 'black', 'white', 'brown'];
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+    function genSciIEP(ctx) {
+      const picks = pickFresh('sci-colour', COLOUR_THINGS, 16, x => x[0]);
+      const p1 = { type: 'choice', inst: 'Circle the correct colour word.', short: 'Colour words',
+        items: picks.slice(0, 8).map(t => {
+          const wrong = pickOne(COLOURS.filter(c => c !== t[1]));
+          return { q: `${cap(t[0])} ${t[2]} ______.`, choices: shuffle([t[1], wrong]), ans: t[1] };
+        }) };
+      const p2 = { type: 'mcq', inst: 'Choose the correct answer.', short: 'What colour?',
+        items: picks.slice(8, 14).map(t => mcq(`What colour ${t[2]} ${t[0].replace(/^the |^an? /, 'the ')}?`,
+          [cap(t[1]), ...shuffle(COLOURS.filter(c => c !== t[1])).slice(0, 2).map(cap)])) };
+
+      const p3Words = shuffle(COLOURS).slice(0, 8);
+      const p3 = { type: 'fill', inst: 'Fill in the missing letters.', short: 'Missing letters', cols: 2,
+        items: p3Words.map(w => {
+          const idxs = shuffle([...Array(w.length).keys()].slice(1)).slice(0, w.length > 4 ? 2 : 1);
+          const shown = w.split('').map((ch, i) => idxs.includes(i) ? '_' : ch).join(' ');
+          return { q: `<span class="letters">${shown}</span>`, ans: w };
+        }) };
+
+      const which = shuffle(COLOURS.filter(c => COLOUR_THINGS.some(t => t[1] === c))).slice(0, 4).map(c => {
+        const right = pickOne(COLOUR_THINGS.filter(t => t[1] === c));
+        const wrong = shuffle(COLOUR_THINGS.filter(t => t[1] !== c)).slice(0, 2);
+        return mcq(`Which thing is ${c}?`, [right[0].replace(/^the /, ''), ...wrong.map(w => w[0].replace(/^the /, ''))]);
+      });
+      const p4 = { type: 'mcq', inst: 'Choose the correct answer.', short: 'Which thing?', items: which };
+
+      return [
+        { header: true, topic: 'Unit 4 Colour', sections: [p1, p2] },
+        { sections: [p3, p4] }
+      ];
+    }
+
+    /* =====================================================================
+       9) วิทยาศาสตร์และเทคโนโลยี — วัสดุและสมบัติของวัสดุ
+       ===================================================================== */
+    const SCI_OBJ = [
+      { n: 'เก้าอี้ไม้', t: 'ของใช้', m: 'ไม้' }, { n: 'ตัวต่อไม้', t: 'ของเล่น', m: 'ไม้' },
+      { n: 'ตุ๊กตาผ้า', t: 'ของเล่น', m: 'ผ้า' }, { n: 'ลูกโป่ง', t: 'ของเล่น', m: 'ยาง' },
+      { n: 'สมุด', t: 'ของใช้', m: 'กระดาษ' }, { n: 'ลูกข่างไม้', t: 'ของเล่น', m: 'ไม้' },
+      { n: 'การ์ดเกม', t: 'ของเล่น', m: 'กระดาษ' }, { n: 'หวีพลาสติก', t: 'ของใช้', m: 'พลาสติก' },
+      { n: 'หุ่นยนต์พลาสติก', t: 'ของเล่น', m: 'พลาสติก' }, { n: 'ตะเกียบไม้', t: 'ของใช้', m: 'ไม้' },
+      { n: 'ช้อนโลหะ', t: 'ของใช้', m: 'โลหะ' }, { n: 'แก้วน้ำใส', t: 'ของใช้', m: 'แก้ว' },
+      { n: 'ขวดน้ำพลาสติก', t: 'ของใช้', m: 'พลาสติก' }, { n: 'ถุงผ้า', t: 'ของใช้', m: 'ผ้า' },
+      { n: 'ครกหิน', t: 'ของใช้', m: 'หิน' }, { n: 'กระถางดินเผา', t: 'ของใช้', m: 'ดินเผา' },
+      { n: 'ลูกบอลยาง', t: 'ของเล่น', m: 'ยาง' }, { n: 'ยางลบ', t: 'ของใช้', m: 'ยาง' },
+      { n: 'เสื้อ', t: 'ของใช้', m: 'ผ้า' }, { n: 'ว่าวกระดาษ', t: 'ของเล่น', m: 'กระดาษ' },
+      { n: 'กระทะเหล็ก', t: 'ของใช้', m: 'โลหะ' }, { n: 'ลูกแก้ว', t: 'ของเล่น', m: 'แก้ว' }
+    ];
+    const SCI_MANY = [
+      ['กรรไกร', 'หลายชนิด'], ['ร่ม', 'หลายชนิด'], ['นาฬิกา', 'หลายชนิด'], ['รถไขลาน', 'หลายชนิด'],
+      ['ตะหลิว', 'หลายชนิด'], ['แว่นตา', 'หลายชนิด'], ['รถจักรยาน', 'หลายชนิด'],
+      ['ถุงผ้า', '1 ชนิด'], ['ขวดน้ำพลาสติก', '1 ชนิด'], ['ครกหิน', '1 ชนิด'], ['ช้อนโลหะ', '1 ชนิด'],
+      ['ตะเกียบไม้', '1 ชนิด'], ['กระดาษวาดรูป', '1 ชนิด'], ['ลูกโป่ง', '1 ชนิด']
+    ];
+    const SCI_MCQ = [
+      ['วัสดุใดใส มองทะลุผ่านได้', 'แก้ว', 'ไม้', 'ผ้า'],
+      ['วัสดุใดยืดหยุ่นได้ ดึงแล้วกลับคืนรูปเดิม', 'ยาง', 'หิน', 'แก้ว'],
+      ['วัสดุใดแข็งและหนักที่สุด', 'หิน', 'กระดาษ', 'ผ้า'],
+      ['วัสดุใดฉีกขาดได้ง่าย', 'กระดาษ', 'โลหะ', 'หิน'],
+      ['วัสดุใดนุ่ม ใช้ตัดเย็บเสื้อผ้า', 'ผ้า', 'ไม้', 'แก้ว'],
+      ['กระจกหน้าต่างทำจากวัสดุใด', 'แก้ว', 'ผ้า', 'ยาง'],
+      ['วัสดุใดตกแล้วแตกง่าย', 'แก้ว', 'ผ้า', 'ยาง'],
+      ['วัสดุใดนำความร้อนได้ดี จึงใช้ทำหม้อ', 'โลหะ', 'กระดาษ', 'ผ้า'],
+      ['วัสดุใดลอยน้ำได้', 'ไม้', 'หิน', 'โลหะ'],
+      ['ข้อใดเป็นของเล่นทั้งหมด', 'ลูกข่าง ว่าว ตุ๊กตา', 'หวี ช้อน แก้วน้ำ', 'สมุด ตุ๊กตา หม้อ'],
+      ['ข้อใดเป็นของใช้ทั้งหมด', 'หวี ช้อน แก้วน้ำ', 'ลูกข่าง ว่าว ตุ๊กตา', 'ลูกโป่ง ช้อน หวี']
+    ];
+    const SCI_MATERIALS = ['ไม้', 'พลาสติก', 'โลหะ', 'ผ้า', 'กระดาษ', 'แก้ว', 'ยาง', 'หิน', 'ดินเผา'];
+
+    function genScience(ctx) {
+      const cls = pickFresh('sci-cls', SCI_OBJ, 12, x => x.n);
+      const p1 = { type: 'choice', inst: 'จงจำแนกสิ่งของต่อไปนี้ว่าเป็น ของเล่น หรือ ของใช้', short: 'ของเล่น/ของใช้', cols: 2,
+        items: cls.map(o => ({ q: o.n, choices: ['ของเล่น', 'ของใช้'], ans: o.t })) };
+      const mat = shuffle(SCI_OBJ.filter(o => !cls.includes(o))).slice(0, 6).concat(shuffle(cls).slice(0, 2));
+      const p2 = { type: 'fill', inst: 'สิ่งของต่อไปนี้ทำจากวัสดุชนิดใด (เลือกคำในกรอบ)', short: 'ชนิดของวัสดุ', cols: 2,
+        bank: SCI_MATERIALS, items: mat.map(o => ({ q: `${o.n} ทำจาก {_}`, ans: o.m })) };
+      const many = pickFresh('sci-many', SCI_MANY, 8, x => x[0]);
+      const p3 = { type: 'choice', inst: 'สิ่งของต่อไปนี้ทำจากวัสดุ 1 ชนิด หรือ หลายชนิด', short: '1 ชนิด/หลายชนิด', cols: 2,
+        items: many.map(x => ({ q: x[0], choices: ['1 ชนิด', 'หลายชนิด'], ans: x[1] })) };
+      const m = pickFresh('sci-mcq', SCI_MCQ, 7, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      const p4 = { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m };
+      return [
+        { header: true, topic: 'วัสดุและสมบัติของวัสดุ', sections: [p1, p2] },
+        { sections: [p3, p4] }
+      ];
+    }
+
+    /* =====================================================================
+       10) Social Studies IEP — Needs and Wants, Goods and Services
+       ===================================================================== */
+    const SS_ITEMS = [
+      ['water', 'Need'], ['food', 'Need'], ['rice', 'Need'], ['medicine', 'Need'], ['a house', 'Need'], ['clothes', 'Need'],
+      ['a sweater', 'Need'], ['vegetables', 'Need'], ['fruits', 'Need'], ['milk', 'Need'],
+      ['a toy car', 'Want'], ['a video game', 'Want'], ['ice cream', 'Want'], ['candy', 'Want'], ['a bicycle', 'Want'],
+      ['a computer', 'Want'], ['a teddy bear', 'Want'], ['soda', 'Want'], ['a watch', 'Want'], ['French fries', 'Want']
+    ];
+    const SS_SENT = [
+      ['I ____ water to drink every day.', 'NEED'], ['I ____ food when I am hungry.', 'NEED'], ['I ____ clothes to wear.', 'NEED'],
+      ['I ____ a safe house to live in.', 'NEED'], ['I ____ medicine when I am sick.', 'NEED'], ['I ____ to sleep every night.', 'NEED'],
+      ['I ____ a new toy car to play with.', 'WANT'], ['I ____ a big teddy bear.', 'WANT'], ['I ____ a new video game.', 'WANT'],
+      ['I ____ ice cream after school.', 'WANT'], ['I ____ a new bicycle for fun.', 'WANT'], ['I ____ to watch a cartoon.', 'WANT']
+    ];
+    const SS_TF = [
+      ['Food, shelter, clothing and medicine are basic needs.', true], ['Water is a need.', true], ['A toy is a want.', true],
+      ['We can live without wants.', true], ['A doctor provides a service.', true], ['A pencil is a good.', true],
+      ['Candy and soda are needs.', false], ['Rice, fruits and milk are wants.', false], ['A doctor provides goods.', false],
+      ['We cannot live without toys.', false], ['Ice cream is a need.', false], ['A teacher sells goods.', false]
+    ];
+    const SS_GS = [
+      ['a book', 'Goods'], ['a pencil', 'Goods'], ['bread', 'Goods'], ['shoes', 'Goods'], ['a toy', 'Goods'], ['an apple', 'Goods'],
+      ['a doctor', 'Services'], ['a teacher', 'Services'], ['a haircut', 'Services'], ['a bus driver', 'Services'],
+      ['a police officer', 'Services'], ['a massage', 'Services']
+    ];
+
+    function genSSIEP(ctx) {
+      const needs = pickFresh('ss-need', SS_ITEMS.filter(x => x[1] === 'Need'), 5, x => x[0]);
+      const wants = pickFresh('ss-want', SS_ITEMS.filter(x => x[1] === 'Want'), 5, x => x[0]);
+      const p1 = { type: 'choice', inst: 'Classify each of these things as a need or a want.', short: 'Need or Want', cols: 2,
+        items: shuffle([...needs, ...wants]).map(x => ({ q: x[0], choices: ['Need', 'Want'], ans: x[1] })) };
+      const sent = shuffle([...pickFresh('ss-sn', SS_SENT.filter(x => x[1] === 'NEED'), 4, x => x[0]),
+        ...pickFresh('ss-sw', SS_SENT.filter(x => x[1] === 'WANT'), 4, x => x[0])]);
+      const p2 = { type: 'fill', inst: 'Fill in the blank with NEED or WANT.', short: 'Sentences',
+        bank: ['NEED', 'WANT'], items: sent.map(x => ({ q: x[0].replace('____', '{_}'), ans: x[1] })) };
+      const tf = pickFresh('ss-tf', SS_TF, 8, x => x[0]);
+      const p3 = { type: 'tf', inst: 'Write ✓ if the sentence is true and ✗ if it is false.', short: 'True or False', items: tf.map(x => ({ q: x[0], ans: x[1] })) };
+      const gs = pickFresh('ss-gs', SS_GS, 8, x => x[0]);
+      const p4 = { type: 'choice', inst: 'Is it goods or services? Circle the answer.', short: 'Goods or Services', cols: 2,
+        items: gs.map(x => ({ q: x[0], choices: ['Goods', 'Services'], ans: x[1] })) };
+      return [
+        { header: true, topic: 'Unit 1: Needs and Wants', sections: [
+          { ...p1, pre: `<div class="rule-box"><div><b>Needs</b> → things we must have to live.<br>I need food to stay healthy.</div><div><b>Wants</b> → things we would like to have, but we can live without them.<br>I want a new toy car.</div></div>` },
+          p2
+        ] },
+        { sections: [p3, p4] }
+      ];
+    }
+
+    /* =====================================================================
+       11) Interactive English IEP — read/listen, about a student, about me
+       ===================================================================== */
+    const IE_STORIES = [
+      ['My brother likes toy planes and trucks, but his favourite toy is his car.', "What is my brother's favourite toy?", 'a car', 'a plane', 'a truck'],
+      ["We don't play football in the afternoon. We love playing yo-yo together.", 'What do we play in the afternoon?', 'yo-yo', 'football', 'Beyblade'],
+      ["My friend doesn't like dolls, so I am going to buy a robot for his birthday.", 'What will I buy for my friend?', 'a robot', 'a doll', 'a ball'],
+      ['I am looking for my red and white ball. It is under the table.', 'Where is the ball?', 'under the table', 'on the bed', 'in the box'],
+      ['This is Bella. She is seven years old. She is tall and thin.', 'How old is Bella?', 'seven', 'seventeen', 'seventy'],
+      ['This is my uncle, Mark. We play basketball together every Sunday.', 'What do we play on Sunday?', 'basketball', 'football', 'tennis'],
+      ['Miss Sarah is a kind teacher. She is teaching numbers in the classroom.', 'What does Miss Sarah teach?', 'Mathematics', 'Science', 'Art'],
+      ["It is a hot and sunny day. I don't like milk. I want a glass of iced lemonade.", 'What do I want to drink?', 'iced lemonade', 'milk', 'hot tea'],
+      ["My mom doesn't like sweet things. She likes fresh pineapple.", "What is my mom's favourite fruit?", 'pineapple', 'cake', 'candy'],
+      ["Dad doesn't like cupcakes or blueberries. He likes chocolate cake with strawberries.", 'Which cake does Dad like?', 'chocolate cake with strawberries', 'cupcakes', 'blueberry cake'],
+      ["I am hungry. I don't like sushi or spaghetti. Today I want pork ramen for lunch.", 'What do I want for lunch?', 'pork ramen', 'sushi', 'spaghetti'],
+      ["Sam doesn't want orange juice. It is sunny, so he wants bubble tea with ice.", 'What does Sam want to drink?', 'bubble tea', 'orange juice', 'a fizzy drink'],
+      ['The donuts are sold out, so Bob buys some cookies.', 'What does Bob buy?', 'cookies', 'donuts', 'cheesecake'],
+      ["Jack can't have cotton candy. He wants an ice-cream cone.", 'What snack does Jack want?', 'an ice-cream cone', 'cotton candy', 'popcorn'],
+      ['Joe is very hungry. He wants to eat fried chicken.', 'What does Joe want to eat?', 'fried chicken', 'a burger', 'sushi'],
+      ['Jill has a picnic basket. She wants to eat an egg sandwich and a red apple.', 'What fruit does Jill want?', 'a red apple', 'a yellow banana', 'an orange']
+    ];
+    const IE_NAMES = ['Anna', 'Mary', 'Sophie', 'Lily', 'Emma', 'Mia'];
+    const IE_AGES = [[7, 'seven'], [8, 'eight'], [17, 'seventeen'], [18, 'eighteen'], [70, 'seventy'], [80, 'eighty']];
+    const IE_BOOKS = ['Science', 'cartoon', 'story', 'animal', 'computer'];
+    const IE_JOBS = ['teacher', 'doctor', 'singer', 'pilot', 'nurse', 'cook'];
+
+    function genIEng(ctx) {
+      const stories = pickFresh('ie-story', IE_STORIES, 7, x => x[1]);
+      const st = stories.map(s => { const opts = shuffle(s.slice(2)); return { s, opts, ans: opts.indexOf(s[2]) }; });
+      const storyHtml = (x, i) => `<div class="it"><span class="q">${i + 1}. <i>“${x.s[0]}”</i></span>
+        <div class="q" style="padding-left:22px">${x.s[1]}</div>
+        <div class="opts">${x.opts.map((o, j) => `<span>${EN_LABELS[j]}. ${o}</span>`).join('')}</div></div>`;
+      const p1 = { type: 'html', inst: 'Read (or listen to a parent read) and choose the correct answer.', short: 'Read and choose',
+        html: `<div class="items">${st.map(storyHtml).join('')}</div>`,
+        answers: st.map((x, i) => `${i + 1}) ${EN_LABELS[x.ans]}. ${x.s[2]}`) };
+
+      const [name, otherName] = shuffle(IE_NAMES);
+      const ages = shuffle(IE_AGES);
+      const [book] = shuffle(IE_BOOKS);
+      const [job, otherJob] = shuffle(IE_JOBS);
+      const passage = `<div class="rule-box" style="grid-template-columns:1fr"><div>Hello! My name is ${name}. I am ${ages[0][1]} years old.
+        I read many ${book} books. I want to be a ${job}. I have a beautiful family.</div></div>`;
+      const p2 = { type: 'fill', inst: 'Read about the student. Choose the words to complete the sentences.', short: 'About the student', pre: passage,
+        bank: shuffle([name, otherName, ages[0][1], ages[1][1], book, job, otherJob, 'family']),
+        items: [
+          { q: 'Her name is {_}.', ans: name },
+          { q: 'She is {_} years old.', ans: ages[0][1] },
+          { q: 'She reads {_} books.', ans: book },
+          { q: 'She wants to be a {_}.', ans: job },
+          { q: 'She has a beautiful {_}.', ans: 'family' }
+        ] };
+
+      const stems = shuffle(['My name is', 'I live in', 'My favourite subject is', 'I want to be a', "I don't like eating", 'I like eating', 'My favourite toy is']).slice(0, 5);
+      const p3Html = `<div class="items">${stems.map((s, i) => `<div class="it">${i + 1}. ${s} <span class="blank lg"></span>.</div>`).join('')}</div>
+        <div class="sec-inst" style="margin-top:6px">Rewrite the 5 sentences above.</div>
+        <div class="work-lines">${stems.map(() => '<div class="work-line"></div>').join('')}</div>`;
+      const p3 = { type: 'html', inst: 'Write about yourself.', short: 'About me', html: p3Html, answers: ['Answers will vary — check spelling, capital letters and full stops.'] };
+
+      return [
+        { header: true, topic: 'Listening & Writing practice', sections: [p1] },
+        { sections: [p2, p3] }
+      ];
+    }
+
+    /* =====================================================================
+       12) สุขศึกษา — หน้าที่ในครอบครัว เห็นคุณค่าตนเอง สุขอนามัย ความปลอดภัย
+       ===================================================================== */
+    const HE_FAMILY = [
+      ['พ่อของพ่อ', 'ปู่'], ['แม่ของพ่อ', 'ย่า'], ['พ่อของแม่', 'ตา'], ['แม่ของแม่', 'ยาย'],
+      ['พี่ของพ่อหรือแม่', 'ลุง หรือ ป้า'], ['น้องของพ่อ', 'อา'], ['น้องของแม่', 'น้า']
+    ];
+    const HE_MCQ = [
+      ['ใกล้ถึงเวลาเข้านอนแต่ยังเล่นของเล่นอยู่ ควรทำอย่างไร', 'เก็บของเล่นให้เรียบร้อยแล้วเตรียมตัวเข้านอน', 'เล่นต่อจนกว่าจะเสร็จ', 'ทิ้งของเล่นไว้แล้วไปนอน'],
+      ['ก่อนออกจากบ้าน พบว่ากระเป๋านักเรียนยังไม่ได้จัด ควรทำอย่างไร', 'ตรวจและจัดกระเป๋าด้วยตนเอง', 'ให้คุณแม่จัดให้ทุกครั้ง', 'ไปโรงเรียนโดยไม่นำกระเป๋าไป'],
+      ['คุณพ่อคุณแม่กำลังทำงานบ้าน เราควรทำอย่างไร', 'ช่วยทำงานง่าย ๆ ที่ตนเองทำได้', 'เปิดโทรทัศน์ให้เสียงดังขึ้น', 'นั่งรอให้ทุกคนทำงานเสร็จ'],
+      ['หลังเล่นฟุตบอล เสื้อผ้าเปื้อนดิน ควรทำอย่างไร', 'เปลี่ยนเสื้อผ้าและนำชุดที่เปื้อนไปไว้ในที่ที่กำหนด', 'นั่งบนโซฟาทั้งชุดที่เปื้อน', 'ซ่อนเสื้อผ้าไว้ใต้เตียง'],
+      ['ได้รับหน้าที่รดน้ำต้นไม้ แต่อยากเล่นเกม ควรทำอย่างไร', 'ทำหน้าที่ให้เสร็จก่อนแล้วจึงไปเล่น', 'บอกว่าไม่ใช่หน้าที่ของตนเอง', 'ให้พี่ทำแทนทุกครั้ง'],
+      ['ทำของใช้ในบ้านเสียหายโดยไม่ได้ตั้งใจ ควรทำอย่างไร', 'บอกความจริงกับผู้ใหญ่และรับผิดชอบ', 'ซ่อนของชิ้นนั้นไว้', 'บอกว่าไม่รู้ว่าใครทำ'],
+      ['ข้อใดแสดงว่ารู้จักหน้าที่ของตนเองโดยไม่ต้องรอให้ผู้ใหญ่เตือน', 'เตรียมชุดนักเรียนและอุปกรณ์ไว้ล่วงหน้า', 'เก็บหนังสือเมื่อคุณแม่บอกหลายครั้ง', 'ให้คุณพ่อหาของใช้ให้ทุกเช้า'],
+      ['มีเพื่อนผู้หญิงที่ชอบเล่นฟุตบอล เราควรทำอย่างไร', 'ยอมรับและให้กำลังใจเพื่อน', 'ห้ามเพื่อนเล่น', 'ล้อเลียนเพื่อน'],
+      ['ถ้าเพื่อนเลือกทำกิจกรรมที่แตกต่างจากเรา ควรทำอย่างไร', 'เคารพการเลือกของเพื่อน', 'บังคับให้เพื่อนเปลี่ยนกิจกรรม', 'ไม่ให้เพื่อนเข้ากลุ่ม'],
+      ['ข้อใดเป็นการปฏิบัติต่อเพื่อนอย่างให้เกียรติ', 'เรียกชื่อเพื่อนอย่างสุภาพ', 'ตั้งฉายาจากรูปร่างของเพื่อน', 'พูดถึงเพื่อนให้คนอื่นหัวเราะ'],
+      ['เพื่อนร้องไห้เพราะของเล่นชิ้นโปรดหาย ควรทำอย่างไร', 'รับฟังและให้กำลังใจ', 'ล้อว่าเป็นเด็กขี้แย', 'หัวเราะแล้วเดินหนี'],
+      ['ทำข้อสอบผิดหลายข้อ วิธีใดช่วยพัฒนาตนเองได้ดีที่สุด', 'ดูว่าผิดตรงไหนแล้วฝึกทำใหม่', 'ลอกคำตอบจากเพื่อน', 'ไม่สนใจ'],
+      ['เมื่อพบงานที่ทำได้ยาก ควรคิดอย่างไร', '“ฉันฝึกและขอคำแนะนำได้”', '“ฉันทำไม่ได้และจะไม่ลองอีก”', '“ต้องมีคนทำแทนฉัน”'],
+      ['เมื่อแพ้การแข่งขัน ควรทำอย่างไร', 'ยินดีกับผู้ชนะและฝึกซ้อมต่อไป', 'โกรธผู้ชนะ', 'ไม่เข้าร่วมการแข่งขันอีกเลย'],
+      ['ข้อใดแสดงถึงการเห็นคุณค่าของตนเองได้ดีที่สุด', '“ฉันมีทั้งสิ่งที่ทำได้ดีและสิ่งที่ต้องฝึก”', '“ฉันต้องเก่งกว่าทุกคน”', '“ถ้าฉันทำผิด แปลว่าฉันไม่เก่ง”'],
+      ['คนหนึ่งวาดรูปเก่ง อีกคนเล่นกีฬาเก่ง ข้อใดถูกต้อง', 'ทั้งสองคนมีจุดเด่นต่างกัน', 'คนเล่นกีฬาเก่งมีคุณค่ามากกว่า', 'คนวาดรูปเก่งมีคุณค่ามากกว่า'],
+      ['ฝึกขี่จักรยานจนขี่ได้เอง ควรคิดอย่างไร', '“ฉันทำได้เพราะฉันพยายามฝึก”', '“ฉันเก่งกว่าเพื่อนทุกคน”', '“เรื่องนี้ง่าย ใคร ๆ ก็ทำได้”'],
+      ['ทำอย่างไรร่างกายจึงจะสะอาดที่สุด', 'อาบน้ำฟอกสบู่', 'ใช้สบู่ราคาแพง', 'ฉีดน้ำหอม'],
+      ['สิ่งสำคัญที่ควรทำก่อนเข้านอนคืออะไร', 'แปรงฟัน', 'ทำความสะอาดพื้น', 'กินขนม'],
+      ['อาการใดที่สามารถดูแลรักษาเองได้', 'หัวเข่าถลอก', 'แขนหัก', 'หัวแตก'],
+      ['ข้อใดเป็นสาเหตุที่ทำให้คนเป็นลม', 'อากาศร้อน', 'อากาศเย็น', 'ดื่มน้ำ'],
+      ['ควรใช้คำพูดใดในการขอความช่วยเหลือ', 'ช่วยด้วยครับ/ค่ะ', 'ขอโทษครับ/ค่ะ', 'สวัสดีครับ/ค่ะ'],
+      ['ข้อใดไม่ใช่ของมีคม', 'ยางลบ', 'มีด', 'เศษแก้ว'],
+      ['ข้อใดเป็นสาเหตุของการเกิดอุบัติเหตุ', 'ความประมาท', 'ความสามัคคี', 'ความซื่อสัตย์'],
+      ['อุบัติเหตุที่พบบ่อยขณะวิ่งเล่นคืออะไร', 'หกล้ม', 'ไฟดูด', 'ตกน้ำ'],
+      ['การกระทำใดไม่ต้องละอายเมื่อได้ทำ', 'พาคุณยายข้ามถนน', 'ผลักเพื่อน', 'ทะเลาะกับพี่']
+    ];
+
+    function genHealth(ctx) {
+      const fam = pickFresh('he-fam', HE_FAMILY, 6, x => x[0]);
+      const p1 = { type: 'fill', inst: 'เติมคำเรียกสมาชิกในครอบครัวให้ถูกต้อง (เลือกคำในกรอบ)', short: 'สมาชิกในครอบครัว', cols: 2,
+        bank: shuffle(fam.map(x => x[1])), items: fam.map(x => ({ q: `${x[0]} เรียกว่า {_}`, ans: x[1] })) };
+      const m = pickFresh('he-mcq', HE_MCQ, 15, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      return [
+        { header: true, topic: 'ครอบครัว · หน้าที่ · เห็นคุณค่าตนเอง · ความปลอดภัย', sections: [
+          p1, { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 6) }
+        ] },
+        { sections: [{ type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง (ต่อ)', short: 'เลือกตอบ', items: m.slice(6), startAt: 7 }] }
+      ];
+    }
+
+    /* =====================================================================
+       Subject registry (from ตารางสอบกลางภาค 2/2569 ป.1)
+       ===================================================================== */
+    const SUBJECTS = [
+      { id: 'mathiep', day: 14, name: 'Math IEP', title: 'Mathematics IEP', lang: 'en', gen: genMathIEP, exam: 'จันทร์ 14 ธ.ค. · 08.30–10.00 น. · Listening 5 + Writing 20 คะแนน' },
+      { id: 'chinese', day: 14, name: 'ภาษาจีน', lang: 'th', gen: genChinese, exam: 'จันทร์ 14 ธ.ค. · 10.10–10.50 น. · 40 นาที · 20 คะแนน' },
+      { id: 'eng', day: 14, name: 'Essential English', title: 'Essential English IEP', lang: 'en', gen: genEnglish, exam: 'จันทร์ 14 ธ.ค. · 12.00–12.40 น. · 40 นาที · 20 คะแนน' },
+      { id: 'history', day: 14, name: 'ประวัติศาสตร์', lang: 'th', gen: genHistory, exam: 'จันทร์ 14 ธ.ค. · 12.50–13.30 น. · 40 นาที · 20 คะแนน' },
+      { id: 'reading', day: 14, name: 'Reading Aloud', disabled: 'สอบอ่านออกเสียง ไม่มีใบงาน' },
+      { id: 'math', day: 17, name: 'คณิตศาสตร์', lang: 'th', custom: true, gen: genMath, exam: 'พฤหัสบดี 17 ธ.ค. · 08.30–09.30 น. · 60 นาที · 20 คะแนน' },
+      { id: 'social', day: 17, name: 'สังคมศึกษาฯ', title: 'สังคมศึกษา ศาสนา และวัฒนธรรม', lang: 'th', gen: genSocial, exam: 'พฤหัสบดี 17 ธ.ค. · 09.40–10.20 น. · 40 นาที · 20 คะแนน' },
+      { id: 'thai', day: 17, name: 'ภาษาไทย', title: 'ภาษาไทย (หลักภาษา)', lang: 'th', thaiNumerals: true, gen: genThai, exam: 'พฤหัสบดี 17 ธ.ค. · 12.00–13.00 น. · 60 นาที · 20 คะแนน' },
+      { id: 'sciiep', day: 17, name: 'Science IEP', lang: 'en', gen: genSciIEP, exam: 'พฤหัสบดี 17 ธ.ค. · 13.10–14.20 น. · Listening 5 + Writing 20 คะแนน' },
+      { id: 'ieng', day: 21, name: 'Interactive English', title: 'Interactive English IEP', lang: 'en', gen: genIEng, exam: 'จันทร์ 21 ธ.ค. · 08.30–09.30 น. · Listening 10 + Writing 10 คะแนน' },
+      { id: 'science', day: 21, name: 'วิทยาศาสตร์ฯ', title: 'วิทยาศาสตร์และเทคโนโลยี', lang: 'th', gen: genScience, exam: 'จันทร์ 21 ธ.ค. · 09.40–10.20 น. · 40 นาที · 20 คะแนน' },
+      { id: 'ssiep', day: 21, name: 'Social Studies IEP', lang: 'en', gen: genSSIEP, exam: 'จันทร์ 21 ธ.ค. · 12.00–13.10 น. · Listening 5 + Writing 20 คะแนน' },
+      { id: 'health', day: 21, name: 'สุขศึกษา', lang: 'th', gen: genHealth, exam: 'จันทร์ 21 ธ.ค. · 13.20–13.50 น. · 30 นาที · 20 คะแนน' }
+    ];
+    const DAY_LABELS = { 14: 'จ. 14 ธ.ค.', 17: 'พฤ. 17 ธ.ค.', 21: 'จ. 21 ธ.ค.' };
+
+    let currentSubjectId = 'math';
+
+    function renderSubject() {
+      const subject = SUBJECTS.find(s => s.id === currentSubjectId);
+      const ctx = makeCtx(subject);
+      let pagesHtml;
+      if (subject.custom) {
+        pagesHtml = subject.gen(ctx);
+      } else {
+        const pages = subject.gen(ctx);
+        pagesHtml = pages.map((p, i) => renderGenericPage(p, ctx, i + 1));
+      }
+      pagesHtml.push(renderAnswerPage(ctx));
+      document.getElementById('sheetsWorkspace').innerHTML = pagesHtml.join('');
+      document.getElementById('examInfo').innerHTML = `📅 <strong>${subject.title || subject.name}</strong> · สอบ ${subject.exam}`;
+      document.title = `ใบงาน ${subject.title || subject.name} · ป.1`;
+    }
+
+    function renderMenu() {
+      const menu = document.getElementById('subjectMenu');
+      menu.innerHTML = [14, 17, 21].map(day => `<div class="day-row"><span class="day-label">สอบ ${DAY_LABELS[day]}</span>
+        ${SUBJECTS.filter(s => s.day === day).map(s => `<button type="button" class="chip${s.id === currentSubjectId ? ' active' : ''}"
+          data-id="${s.id}" ${s.disabled ? `disabled title="${s.disabled}"` : ''}>${s.name}${s.disabled ? ' ·รอ' : ''}</button>`).join('')}
+      </div>`).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('p1ws-subject');
+        if (saved && SUBJECTS.some(s => s.id === saved && !s.disabled)) currentSubjectId = saved;
+      } catch (e) { /* storage unavailable */ }
+
+      const chk = document.getElementById('chkPrintAnswers');
+      const syncAnswerToggle = () => document.body.classList.toggle('hide-answers', !chk.checked);
+      chk.addEventListener('change', syncAnswerToggle);
+      syncAnswerToggle();
+
+      renderMenu();
+      renderSubject();
+
+      document.getElementById('subjectMenu').addEventListener('click', e => {
+        const btn = e.target.closest('.chip');
+        if (!btn || btn.disabled) return;
+        currentSubjectId = btn.dataset.id;
+        try { localStorage.setItem('p1ws-subject', currentSubjectId); } catch (err) { /* ignore */ }
+        renderMenu();
+        renderSubject();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.getElementById('btnNewWorksheet').addEventListener('click', () => {
+        document.querySelectorAll('.worksheet-page').forEach(p => p.classList.add('refreshing'));
+        setTimeout(renderSubject, 120);
+      });
+
+      document.getElementById('btnPrintWorksheet').addEventListener('click', () => {
+        let isSandboxed = false;
+        try { isSandboxed = window.self !== window.top; } catch (e) { isSandboxed = true; }
+        const notice = document.getElementById('printSandboxNotice');
+        if (isSandboxed && notice) notice.classList.add('visible');
+        window.print();
+      });
+    });
+  </script>
+</body>
+</html>
