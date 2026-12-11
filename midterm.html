@@ -427,6 +427,9 @@
     .sort-head { font-family: 'Prompt', sans-serif; font-weight: 700; text-align: center; border-bottom: 1.5px solid #111827; padding-bottom: 3px; }
     .sort-line { border-bottom: 1.3px solid #94a3b8; font-size: 14px; color: #475569; height: 1.7em; }
     .sec > .work-lines { flex: 1 1 auto; justify-content: space-evenly; }
+    .circle-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 30px; font-size: 18px; font-weight: 600; padding: 6px 0; }
+    .chart100 { border-collapse: collapse; margin: 4px auto; font-size: 17px; font-weight: 600; }
+    .chart100 td { border: 1.5px solid #111827; width: 54px; height: 38px; text-align: center; }
     .passage { border: 1.5px solid #111827; border-radius: 12px; padding: 8px 14px; font-size: 15.5px; line-height: 1.65; background: #fff; }
 
     /* Answer key page */
@@ -714,6 +717,9 @@
           <div class="sort-grid" style="grid-template-columns:repeat(${sec.cats.length},1fr)">${sec.cats.map(c => `<div class="sort-box"><div class="sort-head">${c}</div>
           ${Array.from({ length: rows }, (_, i) => `<div class="sort-line">${n(i + 1)}.</div>`).join('')}</div>`).join('')}</div>`;
         sec.cats.forEach(c => ans.items.push(`${c}: ${sec.words.filter(w => w[1] === c).map(w => w[0]).join(', ')}`));
+      } else if (sec.type === 'circle') {
+        body = `<div class="circle-grid">${sec.words.map(w => `<span>${w[0]}</span>`).join('')}</div>`;
+        ans.items.push(`วงกลม: ${sec.words.filter(w => w[1]).map(w => w[0]).join(', ')}`);
       } else if (sec.type === 'html') {
         body = sec.html;
         ans.items = sec.answers || [];
@@ -749,18 +755,25 @@
       return pageShell(`<div class="gen-body">${head}${secs}${page.after || ''}</div>`, pageNo);
     }
 
-    function renderAnswerPage(ctx, pageNo) {
+    function renderAnswerPage(ctx) {
       const s = ctx.subject;
-      const blocks = ctx.answers.filter(a => a.items.length).map(a => `
-        <div class="ans-sec"><h3>${a.title}</h3><ol>${a.items.map(x => `<li>${x}</li>`).join('')}</ol></div>`).join('');
+      const secs = ctx.answers.filter(a => a.items.length);
+      const cost = a => 2 + a.items.reduce((t, x) => t + (x.replace(/<[^>]+>/g, '').length > 42 ? Math.ceil(x.replace(/<[^>]+>/g, '').length / 42) : 1), 0);
+      const pages = [[]];
+      let used = 0;
+      for (const a of secs) {
+        const c = cost(a);
+        if (used + c > 74 && pages[pages.length - 1].length) { pages.push([]); used = 0; }
+        pages[pages.length - 1].push(a); used += c;
+      }
       const title = ctx.th ? `เฉลย · ${s.title || s.name}` : `Answer Key · ${s.title || s.name}`;
-      return `<section class="worksheet-page answer-page" aria-label="หน้าเฉลย">
+      return pages.map((pg, i) => `<section class="worksheet-page answer-page" aria-label="หน้าเฉลย">
         <span class="answer-page-tag">หน้าเฉลย (สำหรับผู้ปกครอง)</span>
         <div class="sheet-dashed-frame"><div>
-          <div class="section-banner-row">${STAR_SVG}<div class="section-banner">${title}</div>${STAR_SVG}</div>
-          <div class="ans-body">${blocks}</div>
+          <div class="section-banner-row">${STAR_SVG}<div class="section-banner">${title}${pages.length > 1 ? ` (${i + 1}/${pages.length})` : ''}</div>${STAR_SVG}</div>
+          <div class="ans-body">${pg.map(a => `<div class="ans-sec"><h3>${a.title}</h3><ol>${a.items.map(x => `<li>${x}</li>`).join('')}</ol></div>`).join('')}</div>
         </div><div class="page-number-badge">✓</div></div>
-      </section>`;
+      </section>`).join('');
     }
 
     /* =====================================================================
@@ -1166,13 +1179,14 @@
       ctx.partNo = 0;
       ctx.answers.push({ title: 'แผ่นที่ 4', items: [] });
       const page4 = renderGenericPage({ header: true, topic: 'แนวข้อสอบกลางภาค', sections: mathMidtermSections() }, ctx, 4);
-      return [page1, page2, page3, page4];
+      const extra = mathReviewPages().map((pg, i) => renderGenericPage(pg, ctx, 5 + i));
+      return [page1, page2, page3, page4, ...extra];
     }
 
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
     /* =====================================================================
-       2) Mathematics IEP — Numbers to 100, +/− within 100, Time, Multiplication
+       2) Mathematics IEP — แนวชีททบทวน Midterm Review 2/2026 (Listening + Writing)
        ===================================================================== */
     function clockSvg(h, half) {
       const cx = 50, cy = 50;
@@ -1191,101 +1205,100 @@
         ${hand(hourAng, 20, 4)}${hand(minAng, 31, 2.5)}<circle cx="50" cy="50" r="2.5" fill="#111827"/></svg>`;
     }
     const timeLabel = (h, half) => half ? `half past ${h}` : `${h} o'clock`;
+    const enHy = n => numberToEnglish(n).replace(' ', '-');
+    const r2 = () => randInt(21, 99);
+    // listening item: the child sees only the options, the parent reads the script from the answer page
+    function listenItem(script, options) { const it = mcq('', options); it.script = script; return it; }
 
     function genMathIEP(ctx) {
-      // ---- Page 1: number words
-      const wordNums = shuffle([...Array(79).keys()].map(x => x + 21).filter(x => x % 10)).slice(0, 6);
-      const p1 = { type: 'fill', inst: 'Write the numbers as words.', short: 'Numbers to words', cols: 2,
-        items: wordNums.map(n => ({ q: `${n} = {__}`, ans: numberToEnglish(n) })) };
-      const tensPick = shuffle([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]).slice(0, 4);
-      const anyPick = shuffle([...Array(79).keys()].map(x => x + 21).filter(x => x % 10)).slice(0, 2);
-      const p2 = { type: 'choice', inst: 'Read the words and circle the correct number.', short: 'Words to numbers', cols: 2,
-        items: [...tensPick, ...anyPick].map(n => {
-          const t = Math.floor(n / 10), o = n % 10;
-          let d = o ? [o * 10 + t, n + 10 > 99 ? n - 10 : n + 10, n - o, n + 1] : shuffle([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].filter(x => x !== n));
-          d = [...new Set(d.filter(x => x !== n && x > 0))].slice(0, 3);
-          return { q: cap(numberToEnglish(n)), choices: shuffle([n, ...d]), ans: String(n) };
-        }) };
-      const nameNums = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4);
-      const p3 = { type: 'choice', inst: 'Circle the correct word to name the number.', short: 'Name the number', cols: 2,
-        items: nameNums.map(t => ({ q: String(t * 10), choices: shuffle([EN_TENS[t], EN_ONES[t], EN_ONES[10 + t]]), ans: EN_TENS[t] })) };
+      // ---------- Listening A
+      const a1 = randInt(2, 5), b1 = randInt(2, 5);
+      const sp = r2(), sp2 = r2(), pa = randInt(2, 9), pb = randInt(2, 9);
+      const da = randInt(60, 98), db = randInt(11, 40);
+      const bw = pickOne([['birds', 2, 'wings'], ['cats', 4, 'legs'], ['dogs', 2, 'ears'], ['spiders', 8, 'legs'], ['hands', 5, 'fingers']]);
+      const bn = randInt(3, 6);
+      const ba = randInt(3, 5), bb = randInt(2, 5);
+      const lh = randInt(1, 12);
+      const LA = [
+        listenItem(`Which addition sentence shows ${a1} × ${b1}?`, [Array(a1).fill(b1).join(' + '), Array(b1).fill(a1 + 1).join(' + '), Array(a1).fill(b1 + 1).join(' + ')]),
+        listenItem(`What is number ${sp} in words?`, [enHy(sp), enHy(sp % 10 ? (sp % 10) * 10 + Math.floor(sp / 10) : sp + 1), enHy(sp + 10 > 99 ? sp - 10 : sp + 10)]),
+        listenItem(`What is number ${sp2} in words?`, [enHy(sp2), enHy(sp2 - 1), enHy(sp2 + 10 > 99 ? sp2 - 20 : sp2 + 10)]),
+        listenItem(`What is the product of ${pa} times ${pb}?`, [String(pa * pb), String(pa + pb), String(pa * pb + pa)]),
+        listenItem(`What is the difference between ${da} and ${db}?`, [String(da - db), String(da - db + 10), String(da + db > 99 ? da - db - 1 : da + db)]),
+        listenItem(`There are ${bn} ${bw[0]}. Each one has ${bw[1]} ${bw[2]}. How many ${bw[2]} are there altogether?`, [`${bn * bw[1]} ${bw[2]}`, `${bn + bw[1]} ${bw[2]}`, `${bn * bw[1] + bw[1]} ${bw[2]}`]),
+        listenItem(`There are ${bb} apples in each basket. How many apples are there in ${ba} baskets?`, [`${ba * bb} apples`, `${ba + bb} apples`, `${ba * bb + 2} apples`]),
+        listenItem(`Listen. It is ${timeLabel(lh, true)}. What time is it?`, [timeLabel(lh, true), timeLabel(lh, false), timeLabel((lh % 12) + 1, true)])
+      ];
+      const pA = { type: 'mcq', listen: true, inst: 'Listening Test: a parent reads each question from the answer page. Circle the correct answer.', short: 'Listening', items: LA, cols: 2 };
 
-      // ---- Page 2: listening (parent reads) + clocks + place value
-      const ln = randInt(21, 99), la = randInt(30, 89), lb = randInt(2, 5), lc = randInt(2, 5), lh = randInt(1, 12);
-      const lsA = randInt(2, 6) * 10, lsB = randInt(1, 3) * 10;
-      const listen = [
-        { q: 'Which number do you hear?', script: `Listen: ${numberToEnglish(ln)}.`, opts: [String(ln), String((ln % 10) * 10 + Math.floor(ln / 10)), String(ln + 10 > 99 ? ln - 10 : ln + 10)] },
-        { q: 'What number comes after?', script: `What number comes after ${numberToEnglish(la)}?`, opts: [String(la + 1), String(la - 1), String(la + 10)] },
-        { q: 'How many in all?', script: `There are ${EN_ONES[lb]} groups of ${EN_ONES[lc]} apples. How many apples are there in all?`, opts: [String(lb * lc), String(lb + lc), String(lb * lc + lc)] },
-        { q: 'What time is it?', script: `It is ${timeLabel(lh, true)}.`, opts: [timeLabel(lh, true), timeLabel(lh, false), timeLabel((lh % 12) + 1, true)] },
-        { q: 'What is the answer?', script: `What is ${numberToEnglish(lsA)} plus ${numberToEnglish(lsB)}?`, opts: [String(lsA + lsB), String(lsA - lsB), String(lsA + lsB + 10)] }
-      ].map(x => { const it = mcq(x.q, x.opts); it.script = x.script; return it; });
-      const pL = { type: 'mcq', listen: true, inst: 'Listening: a parent reads each script from the answer page. Circle the answer.', short: 'Listening', items: listen, cols: 2 };
+      // ---------- Numbers & words
+      const wordNums = shuffle([...Array(79).keys()].map(x => x + 21)).slice(0, 4);
+      const pW = { type: 'fill', inst: 'Write the numbers in word form.', short: 'Word form', cols: 2, items: wordNums.map(n => ({ q: `${n} = {__}`, ans: enHy(n) })) };
+      const rd = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4).map(t => t * 10);
+      const pR = { type: 'choice', inst: 'Read the words and circle the correct number.', short: 'Words to numbers', cols: 2,
+        items: rd.map(n => ({ q: cap(numberToEnglish(n)), choices: shuffle([n, n / 10, n + 10 > 100 ? n - 20 : n + 10, n === 10 ? 100 : n - 10].filter((v, i, a) => a.indexOf(v) === i)).slice(0, 4), ans: String(n) })) };
+      pR.items.forEach(it => { if (!it.choices.includes(Number(it.ans))) it.choices[0] = Number(it.ans); it.choices = shuffle(it.choices); });
 
-      const hours = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 4);
+      // ---------- Choose the correct answer (written MCQ, like Part 1 of the review)
+      const s3 = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
+      const desc = [...s3].sort((a, b) => b - a);
+      const g3 = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
+      const sa = randInt(21, 60), sb = randInt(11, 39 > 99 - sa ? 99 - sa : 39);
+      const ta = randInt(50, 95), tb = randInt(12, ta - 11);
+      const tens = r2(), ones = r2(), before = r2();
+      const MC = [
+        mcq('Arrange the numbers from the greatest to the fewest. Which one is correct?', [desc.join(', '), [...desc].reverse().join(', '), [desc[1], desc[0], desc[2]].join(', ')]),
+        mcq('Which is the greatest number?', g3.map(String).sort((a, b) => b - a)),
+        mcq(`What is the sum of ${sa} + ${sb}?`, [String(sa + sb), String(sa + sb + 10), String(sa + sb - 1)]),
+        mcq(`What is the difference between ${ta} and ${tb}?`, [String(ta - tb), String(ta - tb + 10), String(ta + tb > 99 ? ta - tb - 10 : ta + tb)]),
+        mcq(`In ${tens}, what digit is in the tens place?`, [String(Math.floor(tens / 10)), String(tens % 10 || 5), String(Math.floor(tens / 10) * 10)]),
+        mcq(`In ${ones}, what digit is in the ones place?`, [String(ones % 10), String(Math.floor(ones / 10)), String((ones % 10) * 10 || 80)]),
+        mcq(`What number comes before ${before}?`, [String(before - 1), String(before + 1), String(before - 10)]),
+        mcq('In 100, what is the digit in the hundreds place?', ['1', '0', '10'])
+      ];
+      const pM = { type: 'mcq', inst: 'Choose the correct answer.', short: 'Choose', items: MC };
+
+      // ---------- Word problems with number sentence + solution
+      const N = shuffle(['Anna', 'Tom', 'Mint', 'Ben', 'Lily', 'Kan', 'Fah', 'Leo', 'Mia', 'Sam']);
+      const w1a = randInt(21, 50), w1b = randInt(11, 99 - w1a > 45 ? 45 : 99 - w1a);
+      const w2a = randInt(40, 80), w2b = randInt(11, w2a - 15);
+      const w3a = randInt(40, 70), w3b = randInt(11, 29);
+      const w4a = randInt(30, 60), w4b = randInt(5, 29);
+      const w5 = pickOne([['baskets', 'watermelons'], ['bags', 'candies'], ['packs', 'bottles of water'], ['boxes', 'crayons']]);
+      const w5a = randInt(2, 6), w5b = randInt(2, 6);
+      const w6 = pickOne([['giraffes', 2, 'eyes'], ['deer', 2, 'antlers'], ['shiba inus', 2, 'ears'], ['pigs', 4, 'legs']]), w6a = randInt(3, 9);
+      const WP = [
+        { q: `${N[0]} has ${w1a} apples. Her mother gives her ${w1b} more apples. How many apples does ${N[0]} have now?`, ans: `${w1a} + ${w1b} = ${w1a + w1b} apples`, u: 'apples' },
+        { q: `There are ${w2a} students in a school. ${w2b} students go home. How many students are left?`, ans: `${w2a} - ${w2b} = ${w2a - w2b} students`, u: 'students' },
+        { q: `${N[1]} has ${w3a} toys. ${N[2]} has ${w3b} more toys than ${N[1]}. How many toys does ${N[2]} have?`, ans: `${w3a} + ${w3b} = ${w3a + w3b} toys`, u: 'toys' },
+        { q: `${N[3]} eats ${w4a} peaches. ${N[4]} eats ${w4b} fewer peaches than ${N[3]}. How many peaches does ${N[4]} eat?`, ans: `${w4a} - ${w4b} = ${w4a - w4b} peaches`, u: 'peaches' },
+        { q: `There are ${w5a} ${w5[0]}. Each one has ${w5b} ${w5[1]}. How many ${w5[1]} are there altogether?`, ans: `${w5a} × ${w5b} = ${w5a * w5b} ${w5[1]}`, u: w5[1] },
+        { q: `There are ${w6a} ${w6[0]}. Each one has ${w6[1]} ${w6[2]}. How many ${w6[2]} are there altogether?`, ans: `${w6a} × ${w6[1]} = ${w6a * w6[1]} ${w6[2]}`, u: w6[2] }
+      ];
+      const wpSec = (items, start) => ({ type: 'fill', inst: 'Solve the word problems. Write the number sentence and the answer.', short: 'Word problems', startAt: start,
+        items: items.map(w => ({ q: `${w.q}<div class="ansline">Number sentence<span class="blank lg"></span></div><div class="ansline">Answer<span class="blank"></span>${w.u}</div>`, ans: w.ans })) });
+
+      // ---------- Time + product + order
+      const hours = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, 6);
       const clocks = hours.map((h, i) => {
-        const half = i % 2 === 1;
-        const other = pickOne(hours.filter(x => x !== h));
+        const half = i % 2 === 1, other = pickOne(hours.filter(x => x !== h));
         return { h, half, label: timeLabel(h, half), opts: shuffle([timeLabel(h, half), timeLabel(other, half)]) };
       });
-      const pC = { type: 'html', inst: 'Look at the clock and circle the correct time.', short: 'Time',
-        html: `<div class="clock-grid">${clocks.map((c, i) => `<div class="clock-item">${clockSvg(c.h, c.half)}
-          <div>${i + 1}. What time is it?<br><span class="paren">( ${c.opts.join(' / ')} )</span></div></div>`).join('')}</div>`,
+      const pC = { type: 'html', inst: 'What time is it? Circle the correct answer.', short: 'Time',
+        html: `<div class="clock-grid">${clocks.map((c, i) => `<div class="clock-item">${clockSvg(c.h, c.half)}<div>${i + 1}. <span class="paren">( ${c.opts.join(' / ')} )</span></div></div>`).join('')}</div>`,
         answers: clocks.map((c, i) => `${i + 1}) ${c.label}`) };
-
-      const pv = randInt(21, 99), bf = randInt(21, 99), af = randInt(21, 98), bt = randInt(2, 8) * 10 + randInt(1, 7);
-      const c1 = randInt(20, 99), c2 = randInt(20, 99);
-      const pF = { type: 'fill', inst: 'Fill in the blanks.', short: 'Numbers', cols: 2,
-        items: [
-          { q: `In ${pv}, the digit in the tens place is {_s}`, ans: String(Math.floor(pv / 10)) },
-          { q: `What number comes before ${bf}? {_s}`, ans: String(bf - 1) },
-          { q: `What number comes after ${af}? {_s}`, ans: String(af + 1) },
-          { q: `What number is between ${bt} and ${bt + 2}? {_s}`, ans: String(bt + 1) },
-          { q: `${c1} {_s} ${c2 === c1 ? c2 + 1 : c2} &nbsp;(&gt;, &lt;)`, ans: c1 > (c2 === c1 ? c2 + 1 : c2) ? '>' : '<' },
-          { q: `Write ${pv} in expanded form {_}`, ans: `${pv - pv % 10} + ${pv % 10}` }
-        ] };
-
-      // ---- Page 3: word problems, multiplication, MCQ
-      const names = shuffle(['Ken', 'Mint', 'Ploy', 'Tom', 'Fah', 'Ben', 'Lily', 'Sam']);
-      const wa = randInt(31, 62), wb = randInt(11, 99 - wa > 30 ? 30 : 99 - wa);
-      const fa = randInt(20, 45), fb = randInt(15, 40);
-      const ga = randInt(45, 89), gb = randInt(11, 25);
-      const pg = randInt(3, 6), pl = pick2([[4, 'pigs', 'legs'], [2, 'birds', 'legs'], [4, 'cats', 'legs'], [5, 'hands', 'fingers']]);
-      function pick2(arr) { return pickOne(arr); }
-      const wp = [
-        { q: `${names[0]} has ${wa} stickers. She gets ${wb} more. How many stickers does she have now?`, ans: `${wa} + ${wb} = ${wa + wb} stickers`, unit: 'stickers' },
-        { q: `After giving ${fb} books to friends, ${names[1]} has ${fa} books left. How many books did ${names[1]} have at first?`, ans: `${fa} + ${fb} = ${fa + fb} books`, unit: 'books' },
-        { q: `${names[2]} has ${ga} cookies. ${names[3]} has ${gb} fewer cookies than ${names[2]}. How many cookies does ${names[3]} have?`, ans: `${ga} - ${gb} = ${ga - gb} cookies`, unit: 'cookies' },
-        { q: `There are ${pg} ${pl[1]}. Each one has ${pl[0]} ${pl[2]}. How many ${pl[2]} are there in all?`, ans: `${pg} × ${pl[0]} = ${pg * pl[0]} ${pl[2]}`, unit: pl[2] }
-      ];
-      const pW = { type: 'fill', inst: 'Word problems. Write the number sentence and the answer.', short: 'Word problems',
-        items: wp.map(w => ({ q: `${w.q}<div class="ansline">Number sentence<span class="blank lg"></span>Answer<span class="blank sm"></span>${w.unit}</div>`, ans: w.ans })) };
-
-      const groups = shuffle([2, 3, 4, 5, 10]).slice(0, 3).map(size => ({ size, count: randInt(2, 5) }));
-      const pM = { type: 'html', inst: 'Complete the multiplication.', short: 'Multiplication',
-        html: `<div class="items">${groups.map((g, i) => `<div class="group-row">
-          <div>${i + 1}) ${Array(g.count).fill(g.size).join(' + ')} = <span class="blank sm"></span>
-          &nbsp; There are <span class="blank sm"></span> groups of <span class="blank sm"></span>. &nbsp; <span class="blank sm"></span> × <span class="blank sm"></span> = <span class="blank sm"></span></div></div>`).join('')}</div>`,
-        answers: groups.map((g, i) => `${i + 1}) ${g.size * g.count}; ${g.count} groups of ${g.size}; ${g.count} × ${g.size} = ${g.size * g.count}`) };
-
-      const s3 = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
-      const asc = [...s3].sort((a, b) => a - b);
-      const g3 = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).map(t => t * 10 + randInt(0, 9));
-      const ma = randInt(21, 45), mb = randInt(11, 40), da = randInt(51, 95), db = randInt(12, da - 10);
-      const pk = randInt(3, 9), pb = pickOne([2, 4, 5, 10]);
-      const mcqs = [
-        mcq('Arrange the numbers from the smallest to the greatest. Which one is correct?', [asc.join(', '), [...asc].reverse().join(', '), [asc[1], asc[0], asc[2]].join(', ')]),
-        mcq(`Which is the greatest number?`, g3.map(String).sort((a, b) => b - a)),
-        mcq(`What is ${ma} + ${mb}?`, [String(ma + mb), String(ma + mb + 10), String(ma + mb - 1)]),
-        mcq(`What is the difference between ${da} and ${db}?`, [String(da - db), String(da + db > 100 ? da - db + 10 : da + db), String(da - db - 10 < 0 ? da - db + 1 : da - db - 10)]),
-        mcq(`There are ${pk} packs of water. Each pack has ${pb} bottles. How many bottles are there altogether?`, [`${pk * pb} bottles`, `${pk + pb} bottles`, `${pk * pb + pb} bottles`]),
-      ];
-      const pQ = { type: 'mcq', inst: 'Choose the correct answer.', short: 'Choose', items: mcqs };
+      const prods = [0, 1, 2, 3].map(() => [randInt(2, 5), randInt(2, 9)]);
+      const ords = [0, 1].map(() => shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5).map(t => t * 10 + randInt(0, 9)));
+      const pP = { type: 'fill', inst: 'Write the correct answer.', short: 'Product & order', cols: 1,
+        items: [...prods.map(p => ({ q: `What is the product of ${p[0]} × ${p[1]}? &nbsp;{_s}`, ans: String(p[0] * p[1]) })),
+          ...ords.map(o => ({ q: `Arrange in order. Begin with the smallest number: ${o.join(' &nbsp; ')} → {__}`, ans: [...o].sort((a, b) => a - b).join(', ') }))] };
 
       return [
-        { header: true, topic: 'Numbers to 100 · + − · Time · Multiplication', sections: [p1, p2, p3] },
-        { sections: [pL, pC, pF] },
-        { sections: [pW, pM, pQ] }
+        { header: true, topic: 'Midterm Review · Listening Test', sections: [pA] },
+        { sections: [pM, pW, pR] },
+        { sections: [wpSec(WP.slice(0, 3), 1)] },
+        { sections: [wpSec(WP.slice(3), 4)] },
+        { sections: [pC, pP] }
       ];
     }
 
@@ -1361,16 +1374,15 @@
     }
 
     /* =====================================================================
-       4) Essential English IEP — Units 6-7
+       4) Essential English IEP — Units 6-7: There is/are · Let's · Present continuous · Reading
        ===================================================================== */
-    const EN_THINGS = [
-      { s: 'a ball', p: 'balls' }, { s: 'a pencil', p: 'pencils' }, { s: 'a book', p: 'books' },
-      { s: 'an apple', p: 'apples' }, { s: 'a cup', p: 'cups' }, { s: 'a cat', p: 'cats' },
-      { s: 'a teddy bear', p: 'teddy bears' }, { s: 'an egg', p: 'eggs' }, { s: 'a robot', p: 'robots' },
-      { s: 'a toy car', p: 'toy cars' }, { s: 'a dog', p: 'dogs' }, { s: 'a ruler', p: 'rulers' }
+    const ROOM_POOL = [
+      { s: 'a clock', p: 'clocks', e: '🕰️', w: 'on the wall' }, { s: 'a boy', p: 'boys', e: '👦', w: 'in the room' },
+      { s: 'a cat', p: 'cats', e: '🐱', w: 'on the sofa' }, { s: 'a flower', p: 'flowers', e: '🌷', w: 'in the pot' },
+      { s: 'a book', p: 'books', e: '📕', w: 'on the shelf' }, { s: 'a ball', p: 'balls', e: '⚽', w: 'in the box' },
+      { s: 'a dog', p: 'dogs', e: '🐶', w: 'next to the sofa' }, { s: 'an apple', p: 'apples', e: '🍎', w: 'on the table' },
+      { s: 'a girl', p: 'girls', e: '👧', w: 'in the room' }, { s: 'a teddy bear', p: 'teddy bears', e: '🧸', w: 'on the bed' }
     ];
-    const EN_PLACES = ['on the table', 'under the chair', 'in the box', 'next to the bag', 'on the bed', 'on the shelf', 'in the basket', 'in the classroom'];
-    const EN_COUNT = ['two', 'three', 'four', 'five', 'many'];
     const SCENE_POOL = [
       { s: 'a cat', any: 'any cats', p: 'cats', e: '🐱' }, { s: 'a dog', any: 'any dogs', p: 'dogs', e: '🐶' },
       { s: 'an apple', any: 'any apples', p: 'apples', e: '🍎' }, { s: 'a banana', any: 'any bananas', p: 'bananas', e: '🍌' },
@@ -1379,258 +1391,291 @@
       { s: 'a spoon', any: 'any spoons', p: 'spoons', e: '🥄' }, { s: 'a tomato', any: 'any tomatoes', p: 'tomatoes', e: '🍅' }
     ];
     const LETS = [
-      ['The flowers are dry.', 'water', 'them.'], ['Sam has paper and colours.', 'draw', 'a picture.'],
-      ['The ducks are hungry.', 'feed', 'the ducks.'], ['Grandma is at home.', 'visit', 'her.'],
-      ['The food is ready.', 'eat', '!'], ['It is hot in this room.', 'open', 'the windows.'],
-      ['It is snowing now.', 'make', 'a snowman.'], ['I want to read books.', 'go', 'to the library.'],
-      ['We have free time after school.', 'play', 'football together.'], ['I am getting fat.', 'do', 'some exercise.'],
-      ['It is raining outside.', 'take', 'an umbrella.'], ['It is a birthday party!', 'sing', 'a song.'],
-      ['I am thirsty.', 'drink', 'some water.'], ['The water in the pool is nice.', 'swim', 'together.'],
-      ['I have a new bicycle.', 'ride', 'it in the park.'], ['There is a new song on the radio.', 'listen', 'to it.']
+      ['It is raining now.', 'take', 'an umbrella.'], ['Mommy! I am very hungry.', 'make', 'a sandwich.'],
+      ['The weather is very cold tonight.', 'drink', 'a cup of hot milk.'], ['Shall we go to the gym?', 'do', 'some exercise.'],
+      ['I want to do my homework.', 'go', 'to the library.'], ['I love this song.', 'sing', 'a song together.'],
+      ["It is Daddy's birthday today.", 'buy', 'a nice present for him.'], ['We are on the beach.', 'make', 'a sandcastle.'],
+      ['We have free time after school.', 'play', 'football together.'], ['The teacher is talking.', 'listen', 'to the teacher carefully.'],
+      ['Shall we go to the cinema?', 'watch', 'an action movie.'], ['The weather is very hot today.', 'drink', 'a glass of orange juice.'],
+      ['The flowers are dry.', 'water', 'them.'], ['The ducks are hungry.', 'feed', 'the ducks.'], ['Grandma is at home.', 'visit', 'her.'],
+      ['We have a ball.', 'play', 'football.'], ['I have a storybook.', 'read', 'a story.'], ['It is snowing now.', 'make', 'a snowman.'],
+      ['The water in the pool is nice.', 'swim', 'together.'], ['It is hot in this room.', 'open', 'the windows.']
+    ];
+    const BE_Q = [
+      ['I ____ late.', 'am'], ['Jack and Harry ____ friends.', 'are'], ['He wants to sleep. He ____ tired.', 'is'],
+      ['They ____ in the garden.', 'are'], ['You ____ a clever boy.', 'are'], ['Rabbits have long ears. They ____ cute.', 'are'],
+      ['I ____ a good football player.', 'am'], ['The dogs ____ hungry.', 'are'], ['She ____ my sister.', 'is'],
+      ['It ____ a big elephant.', 'is'], ['We ____ happy.', 'are'], ['My mom ____ a teacher.', 'is'], ['There ____ a mouse in the box.', 'is']
+    ];
+    const ING = { play: 'playing', fly: 'flying', sleep: 'sleeping', cook: 'cooking', cry: 'crying', make: 'making', teach: 'teaching', run: 'running',
+      watch: 'watching', read: 'reading', ride: 'riding', swim: 'swimming', go: 'going', eat: 'eating', dance: 'dancing', study: 'studying',
+      brush: 'brushing', drink: 'drinking', sing: 'singing', jump: 'jumping', rain: 'raining', do: 'doing', kick: 'kicking', write: 'writing' };
+    const PC = [
+      ['He', 'is', 'play', 'basketball.'], ['The birds', 'are', 'fly', 'in the sky.'], ['The cat', 'is', 'sleep', 'under the tree.'],
+      ['Mom', 'is', 'cook', 'in the kitchen.'], ['The baby', 'is', 'cry', '.'], ['We', 'are', 'make', 'a snowman.'],
+      ['The teacher', 'is', 'teach', 'in the classroom.'], ['The dog', 'is', 'run', 'very fast.'], ['I', 'am', 'watch', 'a movie.'],
+      ['I', 'am', 'read', 'a book.'], ['She', 'is', 'ride', 'her new bicycle.'], ['Leo', 'is', 'swim', 'in the pool.'],
+      ['They', 'are', 'go', 'to school together.'], ['The horse', 'is', 'eat', 'the green grass.'], ['They', 'are', 'dance', 'at the party.'],
+      ['We', 'are', 'study', 'Essential English.'], ['I', 'am', 'brush', 'my teeth.'], ['Look at the window! It', 'is', 'rain', '.'],
+      ['I', 'am', 'do', 'my homework.'], ['She', 'is', 'sing', 'a song.']
     ];
     const ACTIVITIES = [
-      ['Ken is throwing a ball into a hoop.', 'PLAYING BASKETBALL'], ['They are hitting a yellow ball with a racket.', 'PLAYING TENNIS'],
-      ['She is making music with her voice.', 'SINGING'], ['Leo is riding a board on the waves.', 'SURFING'],
-      ['He is using a brush and colours to make a picture.', 'PAINTING'], ['Mia is moving in the water with her arms and legs.', 'SWIMMING'],
-      ['They are moving their bodies to the music.', 'DANCING'], ['Dad is making food in the kitchen.', 'COOKING'],
-      ['Tom is kicking a ball into a goal.', 'PLAYING FOOTBALL'], ['Ann is looking at the words in a book.', 'READING']
+      ['Ken is throwing a ball into a hoop.', 'playing basketball'], ['They are hitting a yellow ball with a racket.', 'playing tennis'],
+      ['She is making music with her voice.', 'singing'], ['Leo is riding a board on the waves.', 'surfing'],
+      ['He is using a brush and colours to make a picture.', 'painting'], ['Anna is moving in the water.', 'swimming'],
+      ['Anna is moving her body to music.', 'dancing'], ['Hugo is riding a bike in the park.', 'cycling'],
+      ['Tom is kicking a ball with his friends.', 'playing football'], ['Jack is playing music with a guitar.', 'playing the guitar'],
+      ['Lucy is riding on ice with special shoes.', 'skating'], ['Tot is moving fast with his legs.', 'running']
     ];
-    const ZOO_ANIMALS = [
-      { n: 'giraffe', p: 'giraffes', col: 'yellow and brown', where: 'near a tree', has: 'a long neck' },
-      { n: 'kangaroo', p: 'kangaroos', col: 'brown', where: 'in the field', has: 'a big tail' },
-      { n: 'zebra', p: 'zebras', col: 'black and white', where: 'near the gate', has: 'stripes' },
-      { n: 'hippo', p: 'hippos', col: 'grey', where: 'in the water', has: 'a big mouth' },
-      { n: 'flamingo', p: 'flamingos', col: 'pink', where: 'near the lake', has: 'long legs' },
-      { n: 'elephant', p: 'elephants', col: 'grey', where: 'near the pond', has: 'a long trunk' },
-      { n: 'monkey', p: 'monkeys', col: 'brown', where: 'in the tree', has: 'a long tail' }
+    const ANIMAL_CLOZE = [
+      { t: 'A Tiger', txt: 'A (1) is a big wild animal. It lives in the (2). It is (3) with black (4). It has sharp teeth and strong legs. It likes to eat (5).', a: ['tiger', 'jungle', 'orange', 'stripes', 'meat'] },
+      { t: 'A Zebra', txt: 'A (1) lives in the (2). It is white with (3) stripes. It has four long legs. It likes to eat (4). It can run very fast and has a short (5).', a: ['zebra', 'grassland', 'black', 'grass', 'tail'] },
+      { t: 'A Bear', txt: 'A (1) is a wild animal. It can be black, (2) or white. It has got (3) teeth and a lot of fur on its body. It loves to eat fish and (4). It can stand on its two back (5).', a: ['bear', 'brown', 'sharp', 'honey', 'legs'] },
+      { t: 'A Panda', txt: 'A (1) is a cute wild animal. It lives in (2). It is black and (3). It has got black ears and black (4). It likes to eat (5).', a: ['panda', 'China', 'white', 'legs', 'bamboo'] }
+    ];
+    const ZOO = [
+      { one: 'a tall giraffe', many: null, act: 'is eating leaves', q: 'What is the giraffe eating?', a: 'leaves' },
+      { one: null, many: 'lions', act: 'are sleeping under a tree', q: 'What are the lions doing?', a: 'They are sleeping (under a tree).' },
+      { one: null, many: 'monkeys', act: 'are eating bananas', q: 'What are the monkeys eating?', a: 'bananas' },
+      { one: 'a penguin', many: null, act: 'is swimming in the water', q: 'What is the penguin doing?', a: 'It is swimming (in the water).' },
+      { one: 'a big grey elephant', many: null, act: 'is drinking water', q: 'What colour is the elephant?', a: 'grey' },
+      { one: null, many: 'zebras', act: 'are running in the field', q: 'Where are the zebras running?', a: 'in the field' }
     ];
 
     function genEnglish(ctx) {
-      const things = shuffle(EN_THINGS);
-      const p1 = { type: 'fill', inst: 'Write "There is" or "There are".', short: 'There is / There are',
-        items: things.slice(0, 6).map((t, i) => i % 2
-          ? { q: `{_} ${pickOne(EN_COUNT)} ${t.p} ${pickOne(EN_PLACES)}.`, ans: 'There are' }
-          : { q: `{_} ${t.s} ${pickOne(EN_PLACES)}.`, ans: 'There is' }) };
-      p1.items = shuffle(p1.items);
+      // There is/are + True/False from a picture
+      const room = shuffle(ROOM_POOL).slice(0, 6).map(o => ({ ...o, n: randInt(1, 4) }));
+      const roomHtml = `<div class="scene">${room.map(o => `<div class="obj"><span class="emo">${o.e.repeat(o.n)}</span><span>${o.w}</span></div>`).join('')}</div>`;
+      const tfItems = room.map(o => {
+        const say = Math.random() < 0.5 ? o.n : (o.n === 1 ? randInt(2, 4) : (Math.random() < 0.5 ? 1 : (o.n % 4) + 1));
+        const isOne = say === 1;
+        return { q: `{_} ${isOne ? o.s : EN_ONES[say] + ' ' + o.p} ${o.w}. &nbsp;<span class="paren">( True / False )</span>`, ans: `${isOne ? 'There is' : 'There are'} — ${say === o.n ? 'True' : 'False'}` };
+      });
+      const p1 = { type: 'fill', inst: 'Look at the picture. Write "There is" or "There are" and then circle True or False.', short: 'There is / There are', pre: roomHtml, items: tfItems };
 
       const objs = shuffle(SCENE_POOL).slice(0, 6);
       const counts = shuffle([0, 0, 1, 1, randInt(2, 4), randInt(2, 4)]);
       const scene = objs.map((o, i) => ({ ...o, n: counts[i] }));
-      const sceneHtml = `<div class="scene">${scene.filter(o => o.n).map(o => `<div class="obj"><span class="emo">${o.e.repeat(o.n)}</span><span>${o.n === 1 ? o.s : o.n + ' ' + o.p}</span></div>`).join('')}</div>
+      const sceneHtml = `<div class="scene">${scene.filter(o => o.n).map(o => `<div class="obj"><span class="emo">${o.e.repeat(o.n)}</span></div>`).join('')}</div>
         <div class="bank"><span>Yes, there is.</span><span>Yes, there are.</span><span>No, there isn't.</span><span>No, there aren't.</span></div>`;
-      const p2 = { type: 'fill', inst: 'Look at the kitchen. Write "Is there" or "Are there" and answer.', short: 'In the kitchen', pre: sceneHtml,
+      const p2 = { type: 'fill', inst: 'Look at the kitchen. Write "Is there" or "Are there" and then answer the questions.', short: 'Is there / Are there', pre: sceneHtml,
         items: shuffle(scene).map(o => {
           if (o.n === 1) return { q: `{_} ${o.s} in the kitchen? &nbsp;{__}`, ans: 'Is there — Yes, there is.' };
-          if (o.n > 1) return { q: `{_} ${o.any} in the kitchen? &nbsp;{__}`, ans: 'Are there — Yes, there are.' };
+          if (o.n > 1) return { q: `{_} ${pickOne([o.any, EN_ONES[o.n] + ' ' + o.p])} in the kitchen? &nbsp;{__}`, ans: 'Are there — Yes, there are.' };
           return Math.random() < 0.5 ? { q: `{_} ${o.s} in the kitchen? &nbsp;{__}`, ans: "Is there — No, there isn't." }
             : { q: `{_} ${o.any} in the kitchen? &nbsp;{__}`, ans: "Are there — No, there aren't." };
         }) };
 
       const lets = [];
-      for (const l of shuffle(LETS)) { if (!lets.some(x => x[1] === l[1])) lets.push(l); if (lets.length === 6) break; }
-      const p3 = { type: 'fill', inst: 'Write the correct verb after "Let\'s".', short: "Let's + verb",
-        pre: `<div class="rule-box" style="grid-template-columns:1fr"><div><b>Let's</b> + verb (V.1) → a suggestion. &nbsp;The food is ready. <b>Let's eat!</b></div></div>`,
+      for (const l of shuffle(LETS)) { if (!lets.some(x => x[1] === l[1])) lets.push(l); if (lets.length === 8) break; }
+      const p3 = { type: 'fill', inst: 'Read all the words in the box and fill in the blanks.', short: "Let's + verb",
+        pre: `<div class="rule-box" style="grid-template-columns:1fr"><div><b>Let's</b> + verb (V.1) = a suggestion. &nbsp;The food is ready. <b>Let's eat!</b> &nbsp;Let's <b>not</b> swim here.</div></div>`,
         bank: shuffle(lets.map(l => l[1])), items: lets.map(l => ({ q: `${l[0]} Let's {_} ${l[2]}`, ans: l[1] })) };
-      const acts = pickFresh('en-act', ACTIVITIES, 5, x => x[1]);
-      const p4 = { type: 'fill', inst: 'Read the clues and write the correct word.', short: 'Activities',
-        bank: shuffle(acts.map(a => a[1])), items: acts.map(a => ({ q: `${a[0]} {__}`, ans: a[1] })) };
 
-      const kid = pickOne(['Lucy', 'Ben', 'Mint', 'Tom', 'Ploy']);
-      const he = ['Lucy', 'Mint', 'Ploy'].includes(kid) ? 'She' : 'He';
-      const zoo = shuffle(ZOO_ANIMALS).slice(0, 4).map((a, i) => ({ ...a, c: i === 0 ? 1 : randInt(2, 5) }));
-      const story = `${kid} goes to the zoo with ${he === 'She' ? 'her' : 'his'} friends. ` + zoo.map(a => a.c === 1
-        ? `There is a ${a.col} ${a.n} ${a.where}. It has ${a.has}.`
-        : `There are ${EN_ONES[a.c]} ${a.col} ${a.p} ${a.where}. They have ${a.has.replace(/^an? /, '')}${a.has.startsWith('a ') && !a.has.endsWith('s') ? 's' : ''}.`).join(' ') + ` ${kid} takes many photos!`;
-      const many = zoo.filter(a => a.c > 1);
-      const qa = [
-        { q: `Where does ${kid} go?`, ans: 'to the zoo' },
-        { q: `Which animal has ${zoo[0].has}?`, ans: `the ${zoo[0].n}` },
-        { q: `How many ${many[0].p} are there?`, ans: EN_ONES[many[0].c] + ` (${many[0].c})` },
-        { q: `What colour are the ${many[1].p}?`, ans: many[1].col },
-        { q: `Where are the ${many[2] ? many[2].p : many[0].p}?`, ans: (many[2] || many[0]).where },
-        { q: `What does ${kid} do at the zoo?`, ans: `${he} takes many photos.` }
-      ];
-      const p5 = { type: 'fill', inst: 'Read the passage and answer the questions.', short: 'Reading: Go to the zoo',
-        pre: `<div class="passage">${story}</div>`, items: qa.map(x => ({ q: `${x.q} &nbsp;{__}`, ans: x.ans })) };
+      const be = pickFresh('en-be', BE_Q, 8, x => x[0]).map(x => mcq(x[0], [x[1], ...['am', 'is', 'are'].filter(v => v !== x[1])]));
+      const p4 = { type: 'mcq', inst: 'Choose the correct verb to be (am, is or are).', short: 'am / is / are', items: be, cols: 2 };
+      const pc = pickFresh('en-pc', PC, 8, x => x[0] + x[2]);
+      const p5 = { type: 'fill', inst: 'Write the sentences in the present continuous tense (am/is/are + verb-ing).', short: 'Present continuous',
+        pre: `<div class="rule-box" style="grid-template-columns:1fr"><div>Subject + <b>am / is / are</b> + verb<b>-ing</b> &nbsp;→&nbsp; I am cooking. &nbsp;She is drinking. &nbsp;They are swimming.</div></div>`,
+        items: pc.map(x => ({ q: `${x[0]} {__} ${x[3]} &nbsp;(${x[2]})`, ans: `${x[1]} ${ING[x[2]]}` })) };
+      const acts = pickFresh('en-act', ACTIVITIES, 6, x => x[0]);
+      const p6 = { type: 'fill', inst: 'Read the clues and write the correct word.', short: 'Activities', bank: shuffle(acts.map(a => a[1])),
+        items: acts.map(a => ({ q: `${a[0]} &nbsp;Answer: {__}`, ans: a[1] })) };
+
+      const cz = pickOne(ANIMAL_CLOZE);
+      const czTxt = cz.txt.replace(/\((\d)\)/g, (m, d) => `<b>(${d})</b><span class="blank sm"></span>`);
+      const p7 = { type: 'html', inst: 'Read the text. Choose a word from the box and write it in blanks 1–5.', short: cz.t,
+        html: `<div class="bank">${shuffle(cz.a).map(w => `<span>${w}</span>`).join('')}</div><div class="passage"><b>${cz.t}</b><br>${czTxt}</div>`,
+        answers: cz.a.map((w, i) => `${i + 1}) ${w}`) };
+      const [k1, k2] = shuffle(['Mia', 'Ben', 'Sam', 'Kim', 'Jim', 'Lucy', 'Tom', 'Ploy']);
+      const day = pickOne(['Sunday', 'Saturday']);
+      const zoo = shuffle(ZOO).slice(0, 4).map(z => ({ ...z, c: z.many ? randInt(2, 4) : 1 }));
+      const lines = zoo.map((z, i) => `${['First', 'Next', 'Then', 'Finally'][i]}, they see ${z.many ? EN_ONES[z.c] + ' ' + z.many : z.one}. ${z.many ? 'The ' + z.many : 'It'} ${z.act}.`);
+      const story = `${k1} and ${k2} go to the zoo on ${day}. ${lines.join(' ')} ${k1} and ${k2} are very happy!`;
+      const manyZ = zoo.find(z => z.many);
+      const qs = [{ q: `When do ${k1} and ${k2} go to the zoo?`, ans: `on ${day}` }, ...(manyZ ? [{ q: `How many ${manyZ.many} do they see?`, ans: EN_ONES[manyZ.c] }] : []),
+        ...zoo.slice(0, 3).map(z => ({ q: z.q, ans: z.a })), { q: `How do ${k1} and ${k2} feel?`, ans: 'They are very happy.' }];
+      const p8 = { type: 'fill', inst: 'Read the passage and answer the questions.', short: 'Reading: A Day at the Zoo', pre: `<div class="passage">${story}</div>`,
+        items: qs.map(x => ({ q: `${x.q} &nbsp;{__}`, ans: x.ans })) };
       const obj = [
-        mcq(`______ ${pickOne(EN_COUNT)} ${pickOne(EN_THINGS).p} ${pickOne(EN_PLACES)}.`, ['There are', 'There is', 'Is there']),
-        mcq(`Is there ${pickOne(EN_THINGS).s} in the box? (Yes)`, ['Yes, there is.', 'Yes, there are.', "No, there aren't."]),
-        mcq(`Are there any ${pickOne(EN_THINGS).p} on the shelf? (No)`, ["No, there aren't.", "No, there isn't.", 'Yes, there are.']),
-        mcq(`It is a sunny day. Let's ______ to the park.`, ['go', 'goes', 'going']),
-        mcq(`She is making music with her voice. She is ______.`, ['singing', 'swimming', 'cooking'])
+        mcq(`______ ${pickOne(EN_COUNT_W)} cats on the sofa.`, ['There are', 'There is', 'Is there']),
+        mcq('Is there a dog in the bag? (No)', ["No, there isn't.", "No, there aren't.", 'Yes, there are.']),
+        mcq('It is a sunny day. Let\'s ______ to the park.', ['go', 'goes', 'going']),
+        mcq('She ______ a song now.', ['is singing', 'are singing', 'am singing']),
+        mcq('They ______ in the pool.', ['are swimming', 'is swimming', 'am swim'])
       ];
-      const p6 = { type: 'mcq', inst: 'Objective test: choose the correct answer.', short: 'Objective', items: obj };
+      const p9 = { type: 'mcq', inst: 'Objective test: choose the correct answer.', short: 'Objective', items: obj };
       return [
-        { header: true, topic: 'Units 6–7 · There is / There are', sections: [
-          { ...p1, pre: `<div class="rule-box"><div><b>There is</b> + one thing.</div><div><b>There are</b> + two or more things.</div><div><b>Is there</b> …? Yes, there is. / No, there isn't.</div><div><b>Are there</b> …? Yes, there are. / No, there aren't.</div></div>` }, p2] },
-        { sections: [p3, p4] },
-        { sections: [p5, p6] }
+        { header: true, topic: 'Units 6–7 · Review for Mid-Term Test', sections: [p1] },
+        { sections: [p2, p3] },
+        { sections: [p4, p6] },
+        { sections: [p5, p8] },
+        { sections: [p7, p9] }
       ];
     }
+    const EN_COUNT_W = ['two', 'three', 'four', 'five', 'many'];
 
     /* =====================================================================
-       5) ประวัติศาสตร์ — หน่วยที่ 3 ความเป็นไทย บทที่ 1 เอกลักษณ์ของชาติไทย
+       5) ประวัติศาสตร์ — ความเป็นไทย · เอกลักษณ์ของชาติไทย
        ===================================================================== */
     const HIS_MCQ = [
       ['ธงชาติไทย เรียกอีกอย่างว่าอะไร', 'ธงไตรรงค์', 'ธงอาเซียน', 'ธงช้างเผือก'],
       ['สีน้ำเงินในธงชาติไทย หมายถึงข้อใด', 'พระมหากษัตริย์', 'ชาติ', 'ศาสนา'],
       ['สีแดงในธงชาติไทย หมายถึงข้อใด', 'ชาติ', 'ศาสนา', 'พระมหากษัตริย์'],
       ['สีขาวในธงชาติไทย หมายถึงข้อใด', 'ศาสนา', 'ชาติ', 'พระมหากษัตริย์'],
-      ['เพลงชาติไทยบรรเลงเวลาใด', '08.00 น. และ 18.00 น.', '07.00 น. และ 17.00 น.', '09.00 น. และ 19.00 น.'],
+      ['เพลงใดบรรเลงเวลา 08.00 น. และ 18.00 น.', 'เพลงชาติไทย', 'เพลงสรรเสริญพระบารมี', 'เพลงสากล'],
       ['เมื่อได้ยินเพลงชาติไทย ควรทำอย่างไร', 'ยืนตรงแสดงความเคารพ', 'เดินเล่นต่อไป', 'คุยกับเพื่อน'],
       ['เพลงสรรเสริญพระบารมี เป็นเพลงที่แสดงความเคารพต่อใคร', 'พระมหากษัตริย์', 'นักกีฬา', 'คุณครู'],
       ['เมื่อได้ยินเพลงสรรเสริญพระบารมี ควรทำอย่างไร', 'ยืนตรงแสดงความเคารพ', 'นั่งกินขนม', 'วิ่งเล่น'],
-      ['เพลงใดเปิดเวลา 8 นาฬิกาและ 18 นาฬิกาทุกวัน', 'เพลงชาติไทย', 'เพลงสรรเสริญพระบารมี', 'เพลงวันเด็ก'],
-      ['สถาบันหลักของชาติไทยมีกี่สถาบัน', '3 สถาบัน', '2 สถาบัน', '5 สถาบัน'],
       ['ข้อใดไม่ใช่สถาบันหลักของชาติไทย', 'โรงเรียน', 'ศาสนา', 'พระมหากษัตริย์'],
-      ['ข้อใดคือศูนย์รวมจิตใจของคนไทย', 'พระมหากษัตริย์', 'ตำรวจ', 'นักร้อง'],
-      ['พระมหากษัตริย์องค์ปัจจุบันของไทย คือรัชกาลที่เท่าไร', 'รัชกาลที่ 10', 'รัชกาลที่ 5', 'รัชกาลที่ 1'],
-      ['พระมหากษัตริย์องค์ปัจจุบันของไทย คือพระองค์ใด', 'พระบาทสมเด็จพระวชิรเกล้าเจ้าอยู่หัว', 'พระบาทสมเด็จพระจุลจอมเกล้าเจ้าอยู่หัว', 'พระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช'],
-      ['ประมุขของประเทศไทยคือใคร', 'พระมหากษัตริย์', 'นายกรัฐมนตรี', 'ผู้ใหญ่บ้าน'],
+      ['ศูนย์รวมจิตใจของคนไทยทั้งแผ่นดินคือข้อใด', 'พระมหากษัตริย์', 'ตำรวจ', 'นักร้อง'],
+      ['พระบาทสมเด็จพระวชิรเกล้าเจ้าอยู่หัว คือรัชกาลที่เท่าไร', 'รัชกาลที่ 10', 'รัชกาลที่ 9', 'รัชกาลที่ 6'],
+      ['ในหลวงรัชกาลที่ 10 คือพระองค์ใด', 'พระบาทสมเด็จพระวชิรเกล้าเจ้าอยู่หัว', 'พระบาทสมเด็จพระจุลจอมเกล้าเจ้าอยู่หัว', 'พระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช'],
       ['แผนที่ประเทศไทยมีลักษณะคล้ายสิ่งใด', 'ขวานโบราณ', 'ธนู', 'ลูกโป่ง'],
       ['ประเทศไทยอยู่ในทวีปใด', 'เอเชีย', 'แอฟริกา', 'ยุโรป'],
-      ['เมืองหลวงของประเทศไทยคือข้อใด', 'กรุงเทพมหานคร', 'เชียงใหม่', 'ภูเก็ต'],
-      ['ข้อใดเป็นการทักทายแบบไทย', 'การไหว้', 'การจับมือ', 'การโบกมือ'],
+      ['เมืองหลวงของประเทศไทยคือข้อใด', 'กรุงเทพมหานคร', 'เซี่ยงไฮ้', 'โตเกียว'],
+      ['จังหวัดใดมีประชากรมากที่สุด', 'กรุงเทพมหานคร', 'นนทบุรี', 'เชียงใหม่'],
+      ['จากตัวเลือก จังหวัดใดมีพื้นที่มากที่สุด', 'เชียงใหม่', 'กรุงเทพมหานคร', 'นนทบุรี'],
+      ['“Land of Smile” หมายถึงข้อใด', 'สยามเมืองยิ้ม', 'สุโขทัย', 'อยุธยา'],
+      ['พยัญชนะไทยมี 44 ตัว เป็นของภาษาใด', 'ภาษาไทย', 'ภาษาจีน', 'ภาษาอังกฤษ'],
+      ['ข้อใดเป็นการทักทายแบบไทย', 'การไหว้', 'การจับมือ', 'การกอด'],
       ['การไหว้พระ ควรให้นิ้วหัวแม่มือจรดที่ใด', 'ระหว่างคิ้ว', 'ปลายจมูก', 'ปลายคาง'],
       ['การไหว้พ่อแม่ ครู และผู้ใหญ่ ควรให้นิ้วหัวแม่มือจรดที่ใด', 'ปลายจมูก', 'ระหว่างคิ้ว', 'หน้าอก'],
       ['การไหว้ผู้ที่เสมอกัน เช่น เพื่อน ควรให้นิ้วหัวแม่มือจรดที่ใด', 'ปลายคาง', 'ระหว่างคิ้ว', 'หน้าผาก'],
-      ['เมื่อพบผู้ใหญ่ ควรทำอย่างไร', 'ไหว้และกล่าวสวัสดี', 'เดินผ่านไปเฉย ๆ', 'โบกมือทักทาย'],
+      ['ข้อใดคือดนตรีไทย', 'ระนาด', 'กีตาร์', 'เปียโน'],
+      ['ข้อใดเป็นมรดกของชาติไทย', 'อักษรไทย', 'เลขฮินดูอารบิก', 'ซูชิ'],
+      ['ตัวเลข ๑ ๒ ๓ เป็นตัวเลขแบบใด', 'ตัวเลขไทย', 'เลขฮินดูอารบิก', 'ตัวเลขโรมัน'],
+      ['วันปีใหม่ไทย ตรงกับเทศกาลใด', 'สงกรานต์', 'ตรุษจีน', 'คริสต์มาส'],
+      ['นักเรียนจะอนุรักษ์ภาษาไทยได้อย่างไร', 'พูดและเขียนให้ถูกต้อง', 'สะกดคำผิด', 'พูดคำหยาบ'],
       ['อาหารไทยในข้อใดเป็นที่รู้จักไปทั่วโลก', 'ต้มยำกุ้ง', 'แฮมเบอร์เกอร์', 'พิซซ่า'],
       ['ข้อใดเป็นอาหารไทยทั้งหมด', 'ผัดไทย ส้มตำ แกงเขียวหวาน', 'ซูชิ ราเมน ผัดไทย', 'พิซซ่า สปาเกตตี ส้มตำ'],
-      ['ภาษาประจำชาติไทยคือภาษาใด', 'ภาษาไทย', 'ภาษาอังกฤษ', 'ภาษาจีน'],
       ['ผู้ประดิษฐ์อักษรไทยคือใคร', 'พ่อขุนรามคำแหงมหาราช', 'พระเจ้าตากสินมหาราช', 'พระนเรศวรมหาราช'],
-      ['ข้อใดเป็นการอนุรักษ์ภาษาไทย', 'พูดและเขียนภาษาไทยให้ถูกต้อง', 'สะกดคำผิดตามใจ', 'ไม่สนใจภาษาไทย'],
-      ['การเคารพธงชาติช่วยปลูกฝังเรื่องใด', 'ความรักชาติ', 'ความขี้เกียจ', 'ความโกรธ'],
-      ['ธงชาติไทยมีกี่สี', '3 สี', '2 สี', '5 สี']
+      ['ข้อใดเป็นสัญลักษณ์ชาติไทย', 'ธงไตรรงค์', 'พิซซ่า', 'ภาษาอังกฤษ']
     ];
     const HIS_TF = [
-      ['ธงชาติไทยมี 3 สี คือ แดง ขาว น้ำเงิน', true], ['การไหว้เป็นมารยาทของคนไทย', true],
-      ['การเคารพธงชาติเป็นหน้าที่ของคนไทยทุกคน', true], ['ธงชาติไทยมีชื่อว่า “ธงไตรรงค์”', true],
-      ['เด็กไทยควรรักชาติ ศาสนา พระมหากษัตริย์', true], ['พระมหากษัตริย์ทรงเป็นประมุขของประเทศ', true],
-      ['เมื่อได้ยินเพลงสรรเสริญพระบารมี ควรยืนตรง', true], ['แผนที่ประเทศไทยมีรูปร่างคล้ายขวานโบราณ', true],
-      ['เพลงชาติไทยบรรเลงเวลา 08.00 น. และ 18.00 น.', true], ['ไหว้พระ นิ้วหัวแม่มือจรดระหว่างคิ้ว', true],
-      ['ผัดไทยเป็นอาหารไทย', true], ['พ่อขุนรามคำแหงมหาราชทรงประดิษฐ์อักษรไทย', true],
-      ['สีแดงในธงชาติไทย หมายถึง ศาสนา', false], ['เมื่อได้ยินเพลงชาติควรนั่งลง', false],
-      ['คนไทยไม่ต้องอนุรักษ์ภาษาไทย', false], ['ธงชาติไทยมี 5 สี', false],
-      ['ประเทศไทยอยู่ในทวีปยุโรป', false], ['การจับมือเป็นการทักทายแบบไทย', false],
-      ['สีขาวในธงชาติไทย หมายถึง พระมหากษัตริย์', false], ['ไหว้เพื่อน นิ้วหัวแม่มือจรดระหว่างคิ้ว', false],
-      ['พิซซ่าเป็นอาหารไทย', false], ['สถาบันหลักของชาติไทย คือ ชาติ โรงเรียน และบ้าน', false]
+      ['ธงชาติไทยมี 3 สี คือ แดง ขาว น้ำเงิน', true], ['การไหว้เป็นมารยาทของคนไทย', true], ['การเคารพธงชาติเป็นหน้าที่ของคนไทยทุกคน', true],
+      ['ธงชาติไทยมีชื่อว่า “ธงไตรรงค์”', true], ['พระมหากษัตริย์ทรงเป็นประมุขของประเทศ', true], ['เมื่อได้ยินเพลงสรรเสริญพระบารมี ควรยืนตรง', true],
+      ['แผนที่ประเทศไทยมีรูปร่างคล้ายขวานโบราณ', true], ['เพลงชาติไทยบรรเลงเวลา 08.00 น. และ 18.00 น.', true], ['พยัญชนะไทยมี 44 ตัว', true],
+      ['ผัดไทยเป็นอาหารไทย', true], ['สงกรานต์เป็นวันปีใหม่ไทย', true], ['รถตุ๊กตุ๊กเป็นเอกลักษณ์อย่างหนึ่งของไทย', true],
+      ['สีแดงในธงชาติไทย หมายถึง ศาสนา', false], ['เมื่อได้ยินเพลงชาติควรนั่งลง', false], ['คนไทยไม่ต้องอนุรักษ์ภาษาไทย', false],
+      ['ธงชาติไทยมี 5 สี', false], ['ประเทศไทยอยู่ในทวีปยุโรป', false], ['การจับมือเป็นการทักทายแบบไทย', false],
+      ['ไหว้เพื่อน นิ้วหัวแม่มือจรดระหว่างคิ้ว', false], ['พิซซ่าเป็นอาหารไทย', false], ['ตัวเลข 1 2 3 คือตัวเลขไทย', false],
+      ['สถาบันหลักของชาติไทย คือ ชาติ โรงเรียน และบ้าน', false]
     ];
-    const HIS_ID = [
-      ['ธงชาติไทย', true], ['อักษรไทย', true], ['ต้มยำกุ้ง', true], ['ผัดไทย', true], ['การไหว้', true],
-      ['เพลงชาติไทย', true], ['มวยไทย', true], ['ชุดไทย', true], ['ส้มตำ', true],
-      ['พิซซ่า', false], ['จับมือทักทาย', false], ['แฮมเบอร์เกอร์', false], ['ซูชิ', false], ['ชุดกิโมโน', false], ['ฮาโลวีน', false]
-    ];
+    const HIS_ID = [['ธงชาติไทย', true], ['อักษรไทย', true], ['ต้มยำกุ้ง', true], ['ผัดไทย', true], ['การไหว้', true], ['ประเพณีลอยกระทง', true],
+      ['รถตุ๊กตุ๊ก', true], ['แผนที่ประเทศไทย', true], ['ระนาด', true], ['มวยไทย', true], ['ชุดไทย', true],
+      ['พิซซ่า', false], ['จับมือทักทาย', false], ['แฮมเบอร์เกอร์', false], ['ซูชิ', false], ['ชุดกิโมโน', false], ['ฮาโลวีน', false], ['เปียโน', false]];
     const HIS_MATCH = [
-      ['สีแดงในธงชาติ', 'ชาติ'], ['สีขาวในธงชาติ', 'ศาสนา'], ['สีน้ำเงินในธงชาติ', 'พระมหากษัตริย์'],
-      ['ไหว้พระ', 'นิ้วหัวแม่มือจรดระหว่างคิ้ว'], ['ไหว้พ่อแม่ ครู', 'นิ้วหัวแม่มือจรดปลายจมูก'], ['ไหว้เพื่อน', 'นิ้วหัวแม่มือจรดปลายคาง'],
-      ['แผนที่ประเทศไทย', 'คล้ายขวานโบราณ'], ['อักษรไทย', 'พ่อขุนรามคำแหงมหาราช'], ['เพลงชาติไทย', 'เปิดเวลา 08.00 น. และ 18.00 น.']
+      ['ประเทศไทยอยู่ในทวีปใด', 'เอเชีย'], ['ขึ้นต้นด้วย ก ไก่ ลงท้ายด้วย ฮ นกฮูก', 'อักษรไทย'], ['ดอกไม้ประจำชาติไทย', 'ดอกราชพฤกษ์'],
+      ['สัตว์ประจำชาติไทย', 'ช้างไทย'], ['อาหารไทยที่รู้จักไปทั่วโลก', 'ต้มยำกุ้ง'], ['คำทักทายของคนไทย', 'สวัสดี'],
+      ['ศาสนสถานของชาวพุทธ', 'วัด'], ['เชิญขึ้นสู่ยอดเสาเวลา 08.00 น. ทุกวัน', 'ธงชาติไทย'], ['ในหลวงรัชกาลที่ 10', 'พระบาทสมเด็จพระวชิรเกล้าเจ้าอยู่หัว'],
+      ['สีน้ำเงินในธงชาติ', 'พระมหากษัตริย์'], ['เมืองหลวงของประเทศไทย', 'กรุงเทพมหานคร']
+    ];
+    const HIS_CIRCLE = [
+      ['ข้อใดเป็นสัญลักษณ์ชาติไทย', ['ธงไตรรงค์', 'พิซซ่า', 'ภาษาอังกฤษ']], ['เมืองหลวงของประเทศไทย', ['กรุงเทพมหานคร', 'เซี่ยงไฮ้', 'โตเกียว']],
+      ['Land of Smile', ['สยามเมืองยิ้ม', 'สุโขทัย', 'อยุธยา']], ['พยัญชนะไทยมี 44 ตัว', ['ภาษาไทย', 'ภาษาจีน', 'ภาษาอังกฤษ']],
+      ['ศูนย์รวมจิตใจของคนไทยทั้งแผ่นดิน', ['พระมหากษัตริย์', 'ชาติ', 'ศาสนา']], ['ข้อใดเป็นเอกลักษณ์ชาติไทย', ['การไหว้', 'การจับมือ', 'การกอด']],
+      ['ข้อใดเป็นการอนุรักษ์ภาษาไทย', ['ใช้ให้ถูกต้อง', 'สะกดคำผิด', 'ใช้คำหยาบ']], ['วันปีใหม่ไทย', ['สงกรานต์', 'ตรุษจีน', 'คริสต์มาส']],
+      ['ข้อใดคือดนตรีไทย', ['ระนาด', 'กีตาร์', 'กลองชุด']], ['ตัวเลข ๑ ๒ ๓', ['ตัวเลขไทย', 'เลขฮินดูอารบิก', 'ตัวเลขโรมัน']]
     ];
     const HIS_FILL = [
-      ['ธงชาติไทยมีชื่อเรียกว่า ธง{_}', 'ไตรรงค์'], ['แผนที่ประเทศไทยมีรูปร่างคล้าย{_}', 'ขวานโบราณ'],
-      ['เมืองหลวงของประเทศไทยคือ{_}', 'กรุงเทพมหานคร'], ['ผู้ประดิษฐ์อักษรไทยคือ{_}', 'พ่อขุนรามคำแหงมหาราช'],
-      ['สถาบันหลักของชาติไทย คือ ชาติ ศาสนา และ{_}', 'พระมหากษัตริย์'], ['การทักทายแบบไทยคือการ{_}', 'ไหว้'],
-      ['ประเทศไทยตั้งอยู่ในทวีป{_}', 'เอเชีย']
+      ['ธงชาติไทยมีชื่อเรียกว่า ธง{_}', 'ไตรรงค์'], ['แผนที่ประเทศไทยมีรูปร่างคล้าย{_}', 'ขวานโบราณ'], ['เมืองหลวงของประเทศไทยคือ{_}', 'กรุงเทพมหานคร'],
+      ['ผู้ประดิษฐ์อักษรไทยคือ{_}', 'พ่อขุนรามคำแหงมหาราช'], ['สถาบันหลักของชาติไทย คือ ชาติ ศาสนา และ{_}', 'พระมหากษัตริย์'],
+      ['การทักทายแบบไทยคือการ{_}', 'ไหว้'], ['ประเทศไทยตั้งอยู่ในทวีป{_}', 'เอเชีย'], ['วันปีใหม่ไทยคือวัน{_}', 'สงกรานต์']
     ];
 
     function genHistory(ctx) {
-      const id = shuffle([...pickFresh('his-id-t', HIS_ID.filter(x => x[1]), 5, x => x[0]), ...pickFresh('his-id-f', HIS_ID.filter(x => !x[1]), 3, x => x[0])]);
-      const m = pickFresh('his-mcq', HIS_MCQ, 18, x => x[0]).map(x => mcq(x[0], x.slice(1)));
-      const tf = pickFresh('his-tf', HIS_TF, 10, x => x[0]).map(x => ({ q: x[0], ans: x[1] }));
+      const id = shuffle([...pickFresh('his-id-t', HIS_ID.filter(x => x[1]), 6, x => x[0]), ...pickFresh('his-id-f', HIS_ID.filter(x => !x[1]), 4, x => x[0])]);
+      const m = pickFresh('his-mcq', HIS_MCQ, 20, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      const circ = pickFresh('his-c', HIS_CIRCLE, 7, x => x[0]);
+      const matchPairs = pickFresh('his-m', HIS_MATCH, 8, x => x[0]);
       const fills = pickFresh('his-fill', HIS_FILL, 5, x => x[0]);
-      const matchPairs = [];
-      for (const p of shuffle(HIS_MATCH)) { if (!matchPairs.some(x => x[0].slice(0, 3) === p[0].slice(0, 3))) matchPairs.push(p); if (matchPairs.length === 6) break; }
       return [
-        { header: true, topic: 'ความเป็นไทย · เอกลักษณ์ของชาติไทย', sections: [
-          { type: 'choice', inst: 'วงกลมคำตอบว่าสิ่งต่อไปนี้ ใช่ หรือ ไม่ใช่ เอกลักษณ์ไทย', short: 'เอกลักษณ์ไทย', cols: 2,
-            items: id.map(x => ({ q: x[0], choices: ['ใช่', 'ไม่ใช่'], ans: x[1] ? 'ใช่' : 'ไม่ใช่' })) },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 7) }
+        { header: true, topic: 'หน่วยที่ 3 ความเป็นไทย · บทที่ 1 เอกลักษณ์ของชาติไทย', sections: [
+          { type: 'sort', inst: 'นำคำในกรอบไปเขียนลงในตารางให้ถูกต้อง', short: 'เอกลักษณ์ไทย', words: id.map(x => [x[0], x[1] ? 'เอกลักษณ์ไทย' : 'ไม่ใช่เอกลักษณ์ไทย']), cats: ['เอกลักษณ์ไทย', 'ไม่ใช่เอกลักษณ์ไทย'] },
+          { type: 'choice', inst: 'จงวงกลมคำตอบให้ถูกต้อง', short: 'วงกลมคำตอบ', items: circ.map(x => ({ q: x[0], choices: shuffle(x[1]), ans: x[1][0] })) }
         ] },
-        { sections: [
-          { type: 'match', inst: 'จับคู่ข้อความทางซ้ายกับคำตอบทางขวา (เขียนตัวอักษร)', short: 'จับคู่', pairs: matchPairs },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(7, 13), startAt: 8 }
-        ] },
-        { sections: [
-          { type: 'fill', inst: 'เติมคำในช่องว่างให้ถูกต้อง', short: 'เติมคำ', bank: shuffle(fills.map(f => f[1])), items: fills.map(f => ({ q: f[0], ans: f[1] })) },
-          { type: 'tf', inst: 'เขียน ✓ หน้าข้อความที่ถูก และ ✗ หน้าข้อความที่ผิด', short: 'ถูก/ผิด', items: tf },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(13, 17), startAt: 14, cols: 2 }
-        ] }
+        { sections: [{ type: 'match', inst: 'จงอ่านข้อความและจับคู่ตัวอักษรต่อไปนี้', short: 'จับคู่', pairs: matchPairs },
+          { type: 'fill', inst: 'เติมคำในช่องว่างให้ถูกต้อง', short: 'เติมคำ', bank: shuffle(fills.map(f => f[1])), items: fills.map(f => ({ q: f[0], ans: f[1] })) }] },
+        { sections: [{ type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 10) }] },
+        { sections: [{ type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง (ต่อ)', short: 'เลือกตอบ', items: m.slice(10, 20), startAt: 11 }] },
+        { sections: [{ type: 'tf', inst: 'เขียน ✓ หน้าข้อความที่ถูกต้อง และ ✗ หน้าข้อความที่ไม่ถูกต้อง', short: 'ถูก/ผิด', items: pickFresh('his-tf', HIS_TF, 14, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) }] }
       ];
     }
 
     /* =====================================================================
        6) สังคมศึกษาฯ — หน่วยที่ 4 ครอบครัว · 5 โรงเรียน · 6 สินค้าและบริการ · 7 ทำงานสุจริต
        ===================================================================== */
-    const SOC_SCHOOL = [
-      ['ผู้อำนวยการ', 'บริหารและดูแลโรงเรียน'], ['คุณครู', 'สอนหนังสือและอบรมนักเรียน'],
-      ['นักเรียน', 'ตั้งใจเรียนและทำการบ้าน'], ['ภารโรง', 'ทำความสะอาดโรงเรียน'],
-      ['แม่ครัว', 'ทำอาหารกลางวัน'], ['ยาม', 'ดูแลรักษาความปลอดภัย'], ['พยาบาล', 'ดูแลนักเรียนที่เจ็บป่วย']
-    ];
-    const SOC_GOODS = ['ดินสอ', 'ขนมปัง', 'เสื้อผ้า', 'รองเท้า', 'ของเล่น', 'ผลไม้', 'สมุด', 'ยาสีฟัน'];
-    const SOC_SERV = ['ตัดผม', 'รักษาคนป่วย', 'ขับรถรับส่ง', 'สอนหนังสือ', 'ซ่อมรถ', 'ส่งจดหมาย', 'นวด'];
-    const SOC_DEF = [
-      ['สินค้า', 'สิ่งของที่จับต้องได้ ซื้อมาใช้หรือกินได้'], ['บริการ', 'การทำงานหรือช่วยเหลือผู้อื่น ซึ่งจับต้องไม่ได้'],
-      ['ผู้บริโภค', 'ผู้ที่ซื้อสินค้าและบริการมาใช้'], ['ผู้ผลิต', 'ผู้ที่ทำสินค้าหรือให้บริการ'],
-      ['เงิน', 'สื่อกลางในการแลกเปลี่ยนสินค้าและบริการ'], ['ปัจจัย 4', 'สิ่งจำเป็นในการดำรงชีวิต คือ อาหาร ที่อยู่ เครื่องนุ่งห่ม ยารักษาโรค'],
-      ['ประชาธิปไตย', 'การที่ทุกคนมีส่วนร่วมแสดงความคิดเห็นและตัดสินใจร่วมกัน'], ['การออม', 'การเก็บเงินไว้ใช้ในอนาคต']
-    ];
+    const SOC_KIN = [['พ่อของพ่อ', 'ปู่'], ['แม่ของพ่อ', 'ย่า'], ['พ่อของแม่', 'ตา'], ['แม่ของแม่', 'ยาย'], ['พี่ชายของพ่อหรือแม่', 'ลุง'],
+      ['พี่สาวของพ่อหรือแม่', 'ป้า'], ['น้องชายหรือน้องสาวของพ่อ', 'อา'], ['น้องชายหรือน้องสาวของแม่', 'น้า'], ['ลูกของลุง ป้า น้า อา', 'ลูกพี่ลูกน้อง'],
+      ['ชายและหญิงที่ให้กำเนิดลูก', 'พ่อแม่']];
+    const SOC_ROLE = [['ลูก', 'มีหน้าที่เชื่อฟังคำสั่งสอนของพ่อแม่'], ['คุณครู', 'เป็นผู้สอนหนังสือในโรงเรียน ถ่ายทอดความรู้ให้ศิษย์'],
+      ['โรงเรียน', 'สถานศึกษาที่ใช้สำหรับการเรียนการสอน'], ['พ่อแม่', 'มีหน้าที่เลี้ยงดูลูก ให้ความรัก ความอบอุ่น'],
+      ['ครอบครัว', 'สถาบันทางสังคมพื้นฐานที่สำคัญที่สุดของมนุษย์'], ['ภารโรง', 'ทำหน้าที่ดูแลความสะอาดและความเรียบร้อยภายในโรงเรียน'],
+      ['หัวหน้าห้อง', 'มีหน้าที่ช่วยครูดูแลความเรียบร้อยในห้องเรียน'], ['ระเบียบวินัย', 'เช่น การจัดแถว ทำให้นักเรียนมีความเรียบร้อย'],
+      ['เครือญาติ', 'คนในวงศ์ตระกูลที่มีสายเลือดเดียวกัน'], ['นักเรียน', 'ผู้ที่เข้ารับการศึกษาในโรงเรียน']];
+    const SOC_FAM_TF = [['พ่อแม่มีหน้าที่อบรมสั่งสอนลูก', true], ['ทุกคนควรช่วยกันทำงานบ้าน', true], ['พ่อแม่ทำงานหารายได้เลี้ยงดูครอบครัว', true],
+      ['ลูกมีหน้าที่ตั้งใจเรียนหนังสือ', true], ['พี่น้องควรแบ่งปันสิ่งของกัน', true], ['สมาชิกทุกคนเคารพซึ่งกันและกัน', true],
+      ['ลูกควรพูดจาสุภาพกับผู้ใหญ่', true], ['ครอบครัวเป็นสถาบันแรกทางสังคมและสำคัญที่สุด', true], ['ลูกของลุง ป้า น้า อา เรียกว่า ลูกพี่ลูกน้อง', true],
+      ['ครอบครัวที่มีพ่อ แม่ ลูก เรียกว่า ครอบครัวขนาดเล็ก', true], ['นักเรียนควรกล่าวคำขอโทษเมื่อทำความผิด', true], ['พี่มีหน้าที่ดูแลน้อง', true],
+      ['พี่ไม่ต้องแบ่งของเล่นให้น้อง', false], ['งานบ้านเป็นหน้าที่ของแม่เท่านั้น', false], ['สมาชิกในครอบครัวควรทะเลาะกัน', false],
+      ['คุณยาย คือ แม่ของพ่อ', false], ['ลูกเท่านั้นที่มีสิทธิแสดงความคิดเห็นในครอบครัว', false], ['สมาชิกต่างคนต่างอยู่ทำให้มีความสุข', false],
+      ['ลูกไม่จำเป็นต้องเชื่อฟังพ่อแม่', false], ['พี่ควรแกล้งน้อง', false]];
+    const SOC_WORK = [['ขับรถรับจ้าง', 'งานที่ก่อให้เกิดรายได้'], ['พยาบาล', 'งานที่ก่อให้เกิดรายได้'], ['ขายอาหาร', 'งานที่ก่อให้เกิดรายได้'],
+      ['ช่างเย็บผ้า', 'งานที่ก่อให้เกิดรายได้'], ['รับราชการ', 'งานที่ก่อให้เกิดรายได้'], ['ชาวนาปลูกข้าวขาย', 'งานที่ก่อให้เกิดรายได้'],
+      ['รดน้ำต้นไม้ที่บ้าน', 'งานที่ไม่ก่อให้เกิดรายได้'], ['กวาดบ้าน', 'งานที่ไม่ก่อให้เกิดรายได้'], ['อ่านหนังสือ', 'งานที่ไม่ก่อให้เกิดรายได้'],
+      ['ทำการบ้าน', 'งานที่ไม่ก่อให้เกิดรายได้'], ['ล้างจานที่บ้าน', 'งานที่ไม่ก่อให้เกิดรายได้']];
+    const SOC_WORTH = [['ใช้บริการตัดผม ทั้งที่เพิ่งตัดผมมาเมื่อวานนี้', false], ['ฝากเงินออมของตนเองกับธนาคารโรงเรียน', true],
+      ['ขึ้นรถโดยสารประจำทางไปโรงเรียน', true], ['ไปอ่านหนังสือที่ห้องสมุดในช่วงพักกลางวัน', true], ['ไม่ทำความสะอาดห้องน้ำของโรงเรียนหลังการใช้', false],
+      ['นำเสื้อผ้าที่ขาดไปซ่อมที่ร้านแก้ ตัด ปะ ผ้า', true], ['เปิดไฟและพัดลมทิ้งไว้เมื่อไม่อยู่ในห้อง', false], ['ซื้อขนมทุกครั้งที่เดินผ่านร้าน', false],
+      ['ใช้สมุดจนหมดทั้งเล่ม', true], ['ปิดน้ำทุกครั้งหลังแปรงฟัน', true]];
+    const SOC_NEED = [['สบู่', 'สินค้าจำเป็น'], ['ยาสีฟัน', 'สินค้าจำเป็น'], ['ข้าวสาร', 'สินค้าจำเป็น'], ['ยารักษาโรค', 'สินค้าจำเป็น'], ['เสื้อผ้า', 'สินค้าจำเป็น'],
+      ['สมุดและดินสอ', 'สินค้าจำเป็น'], ['ของเล่นราคาแพง', 'สินค้าไม่จำเป็น'], ['เครื่องเล่นเกม', 'สินค้าไม่จำเป็น'], ['ขนมกรุบกรอบ', 'สินค้าไม่จำเป็น'],
+      ['น้ำอัดลม', 'สินค้าไม่จำเป็น'], ['ตุ๊กตาตัวที่สิบ', 'สินค้าไม่จำเป็น']];
+    const SOC_GS = [['ดินสอ', 'สินค้า'], ['ขนมปัง', 'สินค้า'], ['เสื้อผ้า', 'สินค้า'], ['รองเท้า', 'สินค้า'], ['น้ำตาล', 'สินค้า'], ['ข้าว', 'สินค้า'], ['สมุด', 'สินค้า'],
+      ['ตัดผม', 'บริการ'], ['ทันตแพทย์ทำฟัน', 'บริการ'], ['บุรุษไปรษณีย์ส่งจดหมาย', 'บริการ'], ['แคชเชียร์คิดเงิน', 'บริการ'], ['ครูสอนหนังสือ', 'บริการ'], ['หมอรักษาคนป่วย', 'บริการ']];
     const SOC_MCQ = [
-      ['ใครมีหน้าที่หารายได้เลี้ยงดูครอบครัว', 'พ่อแม่', 'ลูก', 'เพื่อนบ้าน'],
-      ['ข้อใดเป็นหน้าที่ของลูก', 'เชื่อฟังพ่อแม่และช่วยงานบ้าน', 'หารายได้เลี้ยงครอบครัว', 'ไม่ต้องทำอะไรเลย'],
-      ['ข้อใดเป็นสิทธิของเด็กในครอบครัว', 'ได้รับการเลี้ยงดูและได้เรียนหนังสือ', 'ได้เล่นเกมทั้งวัน', 'ไม่ต้องไปโรงเรียน'],
-      ['ครอบครัวที่อบอุ่นควรเป็นอย่างไร', 'รักใคร่ช่วยเหลือกัน', 'ทะเลาะกันบ่อย ๆ', 'ต่างคนต่างอยู่'],
-      ['ข้อใดเป็นกิจกรรมทำความดีร่วมกันในครอบครัว', 'ไปทำบุญที่วัดด้วยกัน', 'แย่งของเล่นกัน', 'ต่างคนต่างดูโทรศัพท์'],
-      ['สมาชิกที่ดีของครอบครัวควรทำอย่างไร', 'ช่วยทำงานบ้านตามวัย', 'ทำของเล่นเกลื่อนบ้าน', 'พูดจาไม่สุภาพ'],
-      ['ปู่ ย่า เป็นพ่อแม่ของใคร', 'พ่อ', 'แม่', 'ลุง'],
-      ['ใครเป็นผู้นำในระดับโรงเรียน', 'ผู้อำนวยการโรงเรียน', 'หัวหน้าห้อง', 'นักเรียน'],
-      ['นักเรียนที่ดีของโรงเรียนควรทำอย่างไร', 'ปฏิบัติตามกฎของโรงเรียน', 'ทิ้งขยะไม่เป็นที่', 'ทะเลาะกับเพื่อน'],
-      ['ข้อใดเป็นกิจกรรมประชาธิปไตยในโรงเรียน', 'การเลือกตั้งหัวหน้าห้อง', 'การเข้าแถวซื้ออาหาร', 'การเล่นฟุตบอล'],
-      ['เมื่อเพื่อนส่วนใหญ่เลือกต่างจากเรา ควรทำอย่างไร', 'ยอมรับเสียงส่วนใหญ่', 'โกรธเพื่อน', 'ไม่ยอมทำตาม'],
-      ['ในการประชุมห้อง ควรทำอย่างไร', 'รับฟังความคิดเห็นของผู้อื่น', 'พูดแทรกตลอดเวลา', 'ไม่สนใจฟัง'],
-      ['ข้อใดเป็นสินค้า', 'หนังสือเรียน', 'การตัดผม', 'การสอนของคุณครู'],
-      ['ข้อใดเป็นบริการ', 'หมอรักษาคนป่วย', 'ขนมปัง', 'รองเท้า'],
-      ['ประโยชน์ของสินค้าและบริการคือข้อใด', 'ช่วยตอบสนองความต้องการในชีวิตประจำวัน', 'ทำให้เราเสียเงินมาก ๆ', 'ทำให้เกิดขยะ'],
-      ['การใช้สินค้าอย่างคุ้มค่าคือข้อใด', 'ใช้สมุดจนหมดทั้งเล่ม', 'ฉีกสมุดเล่น', 'ทำดินสอหายบ่อย ๆ'],
-      ['ก่อนซื้อสินค้า ควรคิดถึงสิ่งใดเป็นอันดับแรก', 'ความจำเป็น', 'ความอยากได้', 'ซื้อตามเพื่อน'],
-      ['สิ่งที่มนุษย์จำเป็นต้องใช้ในชีวิตประจำวัน เรียกว่าอะไร', 'ปัจจัย 4', 'ของฟุ่มเฟือย', 'ของเล่น'],
-      ['ข้อใดเป็นการใช้จ่ายอย่างประหยัด', 'ซื้อเฉพาะของที่จำเป็น', 'ซื้อขนมทุกครั้งที่เห็น', 'ใช้เงินจนหมดทุกวัน'],
-      ['สื่อกลางในการแลกเปลี่ยนสินค้าและบริการคือข้อใด', 'เงิน', 'ของฝาก', 'ใบไม้'],
-      ['การทำงานอย่างสุจริตหมายถึงข้อใด', 'ทำงานด้วยความซื่อสัตย์ ถูกกฎหมาย', 'ทำงานที่ผิดกฎหมาย', 'ลอกงานเพื่อน'],
-      ['การทำงานสุจริตมีผลต่อครอบครัวอย่างไร', 'ครอบครัวมีความสุข มีรายได้', 'ครอบครัวเดือดร้อน', 'ครอบครัวทะเลาะกัน'],
-      ['ข้อใดเป็นการทำงานที่ก่อให้เกิดรายได้', 'รับจ้างเย็บผ้า', 'กวาดบ้านตัวเอง', 'รดน้ำต้นไม้ที่บ้าน'],
-      ['ข้อใดคือสิ่งตอบแทนจากการทำงาน', 'รายได้', 'หนี้สิน', 'รายจ่าย']
-    ];
-    const SOC_TF = [
-      ['พ่อแม่มีหน้าที่เลี้ยงดูลูก', true], ['เด็กมีสิทธิได้รับการศึกษา', true], ['การช่วยพ่อแม่ทำงานบ้านเป็นการเป็นสมาชิกที่ดี', true],
-      ['การเลือกหัวหน้าห้องเป็นกิจกรรมประชาธิปไตย', true], ['เราควรยอมรับเสียงข้างมาก', true], ['สินค้าเป็นสิ่งที่จับต้องได้', true],
-      ['การตัดผมเป็นบริการ', true], ['การทำงานสุจริตทำให้ครอบครัวมีความสุข', true], ['ก่อนซื้อสินค้าควรคิดถึงความจำเป็น', true],
-      ['บริการเป็นสิ่งที่จับต้องได้', false], ['การลอกการบ้านเพื่อนเป็นการทำงานสุจริต', false], ['ควรซื้อของทุกอย่างที่อยากได้', false],
-      ['นักเรียนไม่ต้องรักษาความสะอาดห้องเรียน', false], ['ขนมและของเล่นเป็นปัจจัย 4', false],
-      ['ในการประชุม ควรฟังแต่ความคิดเห็นของตัวเอง', false], ['ลูกไม่ต้องเชื่อฟังพ่อแม่', false]
+      ['ใครเป็นผู้ให้กำเนิดลูก', 'พ่อแม่', 'อาจารย์', 'พยาบาล'], ['ใครเป็นสมาชิกในครอบครัว', 'ตายาย', 'คุณครู', 'พระสงฆ์'],
+      ['ลูกมีหน้าที่สำคัญอย่างไร', 'ตั้งใจเรียน', 'แกล้งเพื่อน', 'วิ่งเล่นทั้งวัน'], ['ใครควรช่วยกันทำงานบ้าน', 'ทุกคน', 'แม่เท่านั้น', 'พ่อเท่านั้น'],
+      ['งานใดที่นักเรียนสามารถทำได้', 'กวาดบ้าน', 'ซ่อมไฟฟ้า', 'ขับรถ'], ['การพูดกับพ่อแม่ควรพูดอย่างไร', 'พูดสุภาพ', 'ตะโกน', 'พูดหยาบ'],
+      ['กิจกรรมใดช่วยสร้างความสัมพันธ์ในครอบครัว', 'กินข้าวร่วมกัน', 'ทะเลาะกัน', 'แกล้งกัน'], ['เมื่อได้รับของจากผู้ใหญ่ควรพูดอย่างไร', 'ขอบคุณ', 'สวัสดี', 'ขอโทษ'],
+      ['หน้าที่หลักของครอบครัวคืออะไร', 'อบรมเลี้ยงดู', 'ให้ยายดูแลคนเดียว', 'ไม่ทำงาน'], ['ข้อใดไม่ใช่บทบาทของพ่อแม่', 'ตามใจลูกทุกอย่าง', 'เลี้ยงดูลูก', 'ทำงานหาเงิน'],
+      ['ใครมีหน้าที่ตั้งใจเรียน', 'ลูก', 'คุณครู', 'พ่อแม่'], ['สถานศึกษาที่ให้ความรู้แก่นักเรียน', 'โรงเรียน', 'โรงพยาบาล', 'สถานีตำรวจ'],
+      ['ผู้ที่สอนให้เรามีความรู้และเป็นคนดี', 'คุณครู', 'พี่ชาย', 'ป้าแม่บ้าน'], ['เด็กดีของครูต้องทำอย่างไร', 'เชื่อฟังครู', 'พูดคุยเสียงดัง', 'ล้อเลียนครู'],
+      ['ผลดีของการตั้งใจเรียนคือข้อใด', 'ได้คะแนนดี', 'สอบตก', 'เรียนไม่รู้เรื่อง'], ['หัวหน้าห้องควรมีลักษณะอย่างไร', 'มีน้ำใจ', 'หน้าตาดี', 'คุยเก่ง'],
+      ['สถานที่ดูแลนักเรียนยามเจ็บป่วยในโรงเรียน', 'ห้องปฐมพยาบาล', 'ห้องครัว', 'ตลาด'], ['เมื่อมีปัญหาที่โรงเรียน ควรบอกใคร', 'ครูประจำชั้น', 'ตำรวจ', 'คนแปลกหน้า'],
+      ['ใครเป็นผู้บริหารโรงเรียน', 'ผู้อำนวยการ', 'ป้าแม่บ้าน', 'คุณครู'], ['สถานที่ใดมีห้องสมุด', 'โรงเรียน', 'ร้านสะดวกซื้อ', 'ตลาด'],
+      ['ข้อใดไม่ใช่สมาชิกที่ดีของโรงเรียน', 'ฝ่าฝืนระเบียบ', 'มีระเบียบวินัย', 'ใฝ่เรียนรู้'], ['ข้อใดเป็นกิจกรรมประชาธิปไตยในโรงเรียน', 'การเลือกตั้งหัวหน้าห้อง', 'การเข้าแถวซื้ออาหาร', 'การเล่นฟุตบอล'],
+      ['ข้อใดคือสินค้า', 'น้ำตาล', 'บุรุษไปรษณีย์', 'ทันตแพทย์'], ['ข้อใดไม่ใช่การบริการ', 'ข้าว', 'แคชเชียร์', 'ทันตแพทย์'],
+      ['สิ่งของที่เราซื้อมาเพื่อใช้ประโยชน์เรียกว่าอะไร', 'สินค้า', 'บริการ', 'หนี้สิน'], ['สินค้าใดอยู่ในชีวิตประจำวันของนักเรียน', 'ดินสอ', 'จอบ', 'รถไถ'],
+      ['เราใช้สิ่งใดในการแลกเปลี่ยนสินค้า', 'เงิน', 'จดหมาย', 'ใบเสร็จ'], ['ข้อใดเป็นการทำงานที่ไม่ก่อให้เกิดรายได้', 'รดน้ำต้นไม้ที่บ้าน', 'ค้าขาย', 'รับราชการ'],
+      ['ใครทำหน้าที่ผลิตสินค้า', 'ชาวนาปลูกข้าว', 'หมอรักษาผู้ป่วย', 'ครูสอนหนังสือ'], ['ข้อใดเป็นการทำงานอย่างสุจริต', 'รับราชการ', 'แก๊งคอลเซ็นเตอร์', 'หลอกลวงผู้อื่น'],
+      ['ข้อใดแสดงถึงประโยชน์ของเงิน', 'ใช้ซื้อสินค้าและบริการ', 'ใช้อย่างฟุ่มเฟือย', 'ใช้จนหมดทุกวัน'], ['การทำงานสุจริตมีผลต่อครอบครัวอย่างไร', 'ครอบครัวมีความสุข', 'ครอบครัวเดือดร้อน', 'ครอบครัวทะเลาะกัน']
     ];
 
     function genSocial(ctx) {
-      const school = pickFresh('soc-school', SOC_SCHOOL, 6, x => x[0]);
-      const m = pickFresh('soc-mcq', SOC_MCQ, 16, x => x[0]).map(x => mcq(x[0], x.slice(1)));
-      const goods = shuffle(SOC_GOODS).slice(0, 5), serv = shuffle(SOC_SERV).slice(0, 5);
-      const defs = pickFresh('soc-def', SOC_DEF, 5, x => x[0]);
-      const tf = pickFresh('soc-tf', SOC_TF, 8, x => x[0]).map(x => ({ q: x[0], ans: x[1] }));
+      const kin = pickFresh('soc-kin', SOC_KIN, 8, x => x[0]);
+      const role = pickFresh('soc-role', SOC_ROLE, 6, x => x[0]);
+      const m = pickFresh('soc-mcq', SOC_MCQ, 24, x => x[0]).map(x => mcq(x[0], x.slice(1)));
+      const work = [...pickFresh('soc-w1', SOC_WORK.filter(x => x[1].startsWith('งานที่ก่อ')), 4, x => x[0]), ...pickFresh('soc-w2', SOC_WORK.filter(x => !x[1].startsWith('งานที่ก่อ')), 4, x => x[0])];
+      const need = [...pickFresh('soc-n1', SOC_NEED.filter(x => x[1] === 'สินค้าจำเป็น'), 4, x => x[0]), ...pickFresh('soc-n2', SOC_NEED.filter(x => x[1] !== 'สินค้าจำเป็น'), 4, x => x[0])];
+      const gs = [...pickFresh('soc-g', SOC_GS.filter(x => x[1] === 'สินค้า'), 5, x => x[0]), ...pickFresh('soc-s', SOC_GS.filter(x => x[1] === 'บริการ'), 5, x => x[0])];
       return [
-        { header: true, topic: 'ครอบครัว · โรงเรียน · สินค้าและบริการ · ทำงานสุจริต', sections: [
-          { type: 'match', inst: 'จับคู่สมาชิกในโรงเรียนกับหน้าที่ (เขียนตัวอักษร)', short: 'สมาชิกในโรงเรียน', pairs: school },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 6) }
+        { header: true, topic: 'หน่วยที่ 4 ครอบครัวของเรา', sections: [
+          { type: 'fill', inst: 'โครงสร้างครอบครัว · เติมคำเรียกญาติให้ถูกต้อง', short: 'คำเรียกญาติ', cols: 2, bank: shuffle(kin.map(k => k[1])), items: kin.map(k => ({ q: `${k[0]} คือ {_}`, ans: k[1] })) },
+          { type: 'fill', inst: 'จงนำคำมาเติมให้ได้ใจความสมบูรณ์', short: 'เติมคำ', bank: shuffle(role.map(r => r[0])), items: role.map(r => ({ q: `{_} ${r[1]}`, ans: r[0] })) }
+        ] },
+        { sections: [{ type: 'tf', inst: 'เขียน ✓ หน้าข้อความที่ถูกต้อง และ ✗ หน้าข้อความไม่ถูกต้อง (บทบาทหน้าที่ในครอบครัว)', short: 'ถูก/ผิด', items: pickFresh('soc-ftf', SOC_FAM_TF, 12, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) }] },
+        { sections: [{ type: 'mcq', inst: 'จงวงกลมคำตอบให้ถูกต้อง', short: 'เลือกตอบ', items: m.slice(0, 10) }] },
+        { header: false, topic: '', sections: [
+          { type: 'sort', inst: 'หน่วยที่ 6 · นำคำไปเขียนลงในช่อง สินค้า หรือ บริการ', short: 'สินค้า/บริการ', words: shuffle(gs), cats: ['สินค้า', 'บริการ'] },
+          { type: 'sort', inst: 'หน่วยที่ 7 · จำแนกงานต่อไปนี้ลงในตารางให้ถูกต้อง', short: 'งานกับรายได้', words: shuffle(work), cats: ['งานที่ก่อให้เกิดรายได้', 'งานที่ไม่ก่อให้เกิดรายได้'] }
         ] },
         { sections: [
-          { type: 'sort', inst: 'นำคำในกรอบไปเขียนลงในช่อง สินค้า หรือ บริการ', short: 'สินค้า/บริการ',
-            words: shuffle([...goods.map(w => [w, 'สินค้า']), ...serv.map(w => [w, 'บริการ'])]), cats: ['สินค้า', 'บริการ'] },
-          { type: 'fill', inst: 'นำคำในกรอบมาเติมให้ตรงกับความหมาย', short: 'ความหมาย', bank: shuffle(defs.map(d => d[0])),
-            items: defs.map(d => ({ q: `{_} ${d[1]}`, ans: d[0] })) },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(6, 10), startAt: 7 }
+          { type: 'tf', inst: 'ทำเครื่องหมาย ✓ หน้าข้อความที่ใช้สินค้าและบริการอย่างคุ้มค่า และ ✗ หน้าข้อความที่ไม่คุ้มค่า', short: 'ใช้อย่างคุ้มค่า', items: pickFresh('soc-worth', SOC_WORTH, 8, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) },
+          { type: 'sort', inst: 'จำแนกสินค้าที่จำเป็นและไม่จำเป็น', short: 'จำเป็น/ไม่จำเป็น', words: shuffle(need), cats: ['สินค้าจำเป็น', 'สินค้าไม่จำเป็น'] }
         ] },
-        { sections: [
-          { type: 'tf', inst: 'เขียน ✓ หน้าข้อความที่ถูก และ ✗ หน้าข้อความที่ผิด', short: 'ถูก/ผิด', items: tf },
-          { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เลือกตอบ', items: m.slice(10, 16), startAt: 11 }
-        ] }
+        { sections: [{ type: 'mcq', inst: 'จงวงกลมคำตอบให้ถูกต้อง', short: 'เลือกตอบ', items: m.slice(10, 22), startAt: 11, cols: 2 }] }
       ];
     }
 
@@ -1639,164 +1684,172 @@
        คู่คำคล้องจอง: [วลีแรก, วลีที่คล้องจอง, มาตราของคำที่คล้องจอง, เสียงสระ+ตัวสะกด]
        ===================================================================== */
     const TH_PAIRS = [
-      ['พ่อพายเรือ', 'เหนือลำคลอง', 'ก กา', 'เอือ'], ['แม่ซื้อปลา', 'มาทำแกง', 'ก กา', 'อา'],
-      ['ไปดูนา', 'ปลาในคลอง', 'ก กา', 'อา'], ['แมวกินปลา', 'หมาเฝ้าบ้าน', 'ก กา', 'อา'],
-      ['ตั้งใจเรียน', 'เขียนหนังสือ', 'กน', 'เอียน'], ['แม่ปลูกผัก', 'รักต้นไม้', 'กก', 'อัก'],
-      ['ฝนตกหนัก', 'พักผ่อนก่อน', 'กก', 'อัก'], ['พ่อยกมือ', 'ถือของขวัญ', 'ก กา', 'อือ'],
-      ['เด็กตัวขาว', 'ดาวบนฟ้า', 'เกอว', 'อาว'], ['กินข้าวต้ม', 'ส้มเขียวหวาน', 'กม', 'โอม'],
-      ['แม่ซื้อส้ม', 'ต้มน้ำหวาน', 'กม', 'โอม'], ['ไปทะเล', 'เห่เรือใบ', 'ก กา', 'เอ'],
-      ['เด็กหัวเราะ', 'เจาะกระดาษ', 'ก กา', 'เอาะ'], ['เสื้อสีเหลือง', 'เมืองเชียงใหม่', 'กง', 'เอือง'],
-      ['จานตกแตก', 'แยกเป็นชิ้น', 'กก', 'แอก'], ['จับดินสอ', 'ขอเงินพ่อ', 'ก กา', 'ออ'],
-      ['อยู่บางกรวย', 'มวยไทยเก่ง', 'เกย', 'อวย'], ['ไม่อยากตื่น', 'ผืนผ้าใบ', 'กน', 'อืน'],
-      ['ช่วยแม่ล้าง', 'ต่างช่วยกัน', 'กง', 'อาง'], ['ไปจับกบ', 'พบปลาช่อน', 'กบ', 'โอบ'],
-      ['ผลไม้สด', 'รสอร่อย', 'กด', 'โอด'], ['พ่อขับรถ', 'จดทะเบียน', 'กด', 'โอด'],
-      ['ไปเลี้ยงควาย', 'ยายตามไป', 'เกย', 'อาย'], ['เด็กเลี้ยงลิง', 'วิ่งไปมา', 'กง', 'อิง'],
-      ['น้องเลี้ยงแมว', 'แถวบ้านฉัน', 'เกอว', 'แอว'], ['ฉันชอบอ่าน', 'บ้านของฉัน', 'กน', 'อาน'],
-      ['หนูชอบกิน', 'บินไปมา', 'กน', 'อิน'], ['ลูกแมวน้อย', 'ค่อย ๆ เดิน', 'เกย', 'ออย']
+      ['พ่อพายเรือ', 'เหนือลำคลอง', 'ก กา', 'เอือ'], ['แม่ซื้อปลา', 'มาทำแกง', 'ก กา', 'อา'], ['ไปดูนา', 'ปลาในคลอง', 'ก กา', 'อา'],
+      ['ตั้งใจเรียน', 'เขียนหนังสือ', 'กน', 'เอียน'], ['แม่ปลูกผัก', 'รักต้นไม้', 'กก', 'อัก'], ['ฝนตกหนัก', 'พักผ่อนก่อน', 'กก', 'อัก'],
+      ['พ่อยกมือ', 'ถือของขวัญ', 'ก กา', 'อือ'], ['เด็กตัวขาว', 'ดาวบนฟ้า', 'เกอว', 'อาว'], ['กินข้าวต้ม', 'ส้มเขียวหวาน', 'กม', 'โอม'],
+      ['ไปทะเล', 'เห่เรือใบ', 'ก กา', 'เอ'], ['เด็กหัวเราะ', 'เจาะกระดาษ', 'ก กา', 'เอาะ'], ['เสื้อสีเหลือง', 'เมืองเชียงใหม่', 'กง', 'เอือง'],
+      ['จานตกแตก', 'แยกเป็นชิ้น', 'กก', 'แอก'], ['จับดินสอ', 'ขอเงินพ่อ', 'ก กา', 'ออ'], ['อยู่บางกรวย', 'มวยไทยเก่ง', 'เกย', 'อวย'],
+      ['ไม่อยากตื่น', 'ผืนผ้าใบ', 'กน', 'อืน'], ['ช่วยแม่ล้าง', 'ต่างช่วยกัน', 'กง', 'อาง'], ['ไปจับกบ', 'พบปลาช่อน', 'กบ', 'โอบ'],
+      ['ผลไม้สด', 'รสอร่อย', 'กด', 'โอด'], ['ไปเลี้ยงควาย', 'ยายตามไป', 'เกย', 'อาย'], ['เด็กเลี้ยงลิง', 'วิ่งไปมา', 'กง', 'อิง'],
+      ['น้องเลี้ยงแมว', 'แถวบ้านฉัน', 'เกอว', 'แอว'], ['ฉันชอบอ่าน', 'บ้านของฉัน', 'กน', 'อาน'], ['หนูชอบกิน', 'บินไปมา', 'กน', 'อิน'],
+      ['ลูกแมวน้อย', 'ค่อย ๆ เดิน', 'เกย', 'ออย'], ['ตั้งใจเรียน', 'เรียนหนังสือ', 'กน', 'เอียน'], ['กาจับหนอน', 'นอนหลับปุ๋ย', 'กน', 'ออน'],
+      ['สองพี่น้อง', 'น้องของแม่', 'กง', 'ออง'], ['ทะเลทราย', 'หาดทรายสวย', 'เกย', 'อาย'], ['เสียงไก่ขัน', 'ฉันกับเธอ', 'กน', 'อัน'],
+      ['พายุฝน', 'คนขายถั่ว', 'กน', 'โอน'], ['เก็บดอกพุด', 'ขุดต้นอ่อน', 'กด', 'อุด'], ['แม่ตัดเล็บ', 'เย็บกระโปรง', 'กบ', 'เอ็บ'],
+      ['สับปะรด', 'สดที่สุด', 'กด', 'โอด'], ['ต้มยำกุ้ง', 'ลุงนอนหลับ', 'กง', 'อุง'], ['เสือจับกวาง', 'ทางกลับบ้าน', 'กง', 'อาง'],
+      ['กระโดดตบ', 'ตบมือดัง', 'กบ', 'โอบ'], ['ชอบสีเหลือง', 'เมืองกรุงเทพ', 'กง', 'เอือง'], ['เด็กห้องแปด', 'แดดแรงจัง', 'กด', 'แอด'],
+      ['ฟังครูสอน', 'นอนหลับแล้ว', 'กน', 'ออน'], ['เปิดพัดลม', 'นมรสหวาน', 'กม', 'โอม'], ['หนูกับแมว', 'แมวหลายตัว', 'เกอว', 'แอว'],
+      ['อยู่ในเมือง', 'เรื่องน่าฟัง', 'กง', 'เอือง'], ['อ่านทบทวน', 'กวนใจแม่', 'กน', 'อวน'], ['เตรียมตัวสอบ', 'รอบคอบครับ', 'กบ', 'ออบ'],
+      ['ฟันแข็งแรง', 'แปรงสีฟันหาย', 'กง', 'แอง'], ['เห็นนกบิน', 'บินไปไหน', 'กน', 'อิน'], ['ระบายสี', 'พี่ชายผม', 'ก กา', 'อี'],
+      ['เช้าวันเสาร์', 'เราไปเที่ยว', 'ก กา', 'เอา'], ['ภูเขาสูง', 'จูงวัวใหญ่', 'กง', 'อูง'], ['ต้นไม้ใหญ่', 'ไผ่สีเขียว', 'ก กา', 'ไอ']
     ];
     const TH_MATRA = {
-      'ก กา': ['ปลา', 'ตา', 'มือ', 'เสือ', 'ปู', 'ขา', 'หู', 'ม้า', 'งู', 'เรือ'],
-      'กก': ['นก', 'ผัก', 'มาก', 'ลูก', 'ปาก', 'รัก', 'บอก', 'แตก'],
-      'กด': ['มด', 'เป็ด', 'ขวด', 'รถ', 'ตัด', 'พูด', 'วัด', 'กวาด'],
-      'กบ': ['กบ', 'ตับ', 'รูป', 'ภาพ', 'ชอบ', 'จับ', 'ธูป', 'กาบ'],
-      'กน': ['บ้าน', 'จาน', 'คน', 'กิน', 'ดิน', 'ฝน', 'พาน', 'เพื่อน'],
-      'กง': ['ลิง', 'ช้าง', 'แตง', 'ทอง', 'ถุง', 'กุ้ง', 'ยุง', 'ร้อง'],
-      'กม': ['ลม', 'ส้ม', 'ชาม', 'ผม', 'แก้ม', 'ถาม', 'ตุ่ม', 'ยิ้ม'],
-      'เกย': ['ควาย', 'ยาย', 'ปุ๋ย', 'สวย', 'หอย', 'กล้วย', 'เลย', 'ขาย'],
-      'เกอว': ['แมว', 'ดาว', 'หิว', 'แก้ว', 'เขียว', 'ผิว', 'ขาว', 'เร็ว']
+      'ก กา': ['ปลา', 'ตา', 'มือ', 'เสือ', 'ปู', 'ขา', 'หู', 'ม้า', 'งู', 'เรือ', 'ปลาทู', 'ทะเล', 'นาฬิกา', 'ภูเขา', 'ม้าน้ำ', 'มือถือ'],
+      'กก': ['นก', 'ผัก', 'มาก', 'ลูก', 'ปาก', 'รัก', 'บอก', 'แตก', 'เชือก'],
+      'กด': ['มด', 'เป็ด', 'ขวด', 'รถ', 'ตัด', 'พูด', 'วัด', 'กวาด', 'เห็ด'],
+      'กบ': ['กบ', 'ตับ', 'รูป', 'ภาพ', 'ชอบ', 'จับ', 'ธูป', 'กาบ', 'สรุป'],
+      'กน': ['บ้าน', 'จาน', 'คน', 'กิน', 'ดิน', 'ฝน', 'พาน', 'เพื่อน', 'โบราณ'],
+      'กง': ['ลิง', 'ช้าง', 'แตง', 'ทอง', 'ถุง', 'กุ้ง', 'ยุง', 'ร้อง', 'เพลง', 'แพง', 'รอง', 'แกง'],
+      'กม': ['ลม', 'ส้ม', 'ชาม', 'ผม', 'แก้ม', 'ถาม', 'ตุ่ม', 'ยิ้ม', 'มะขาม', 'เหลี่ยม'],
+      'เกย': ['ควาย', 'ยาย', 'ปุ๋ย', 'สวย', 'หอย', 'กล้วย', 'เลย', 'ขาย', 'เตี้ย', 'ง่าย'],
+      'เกอว': ['แมว', 'ดาว', 'หิว', 'แก้ว', 'เขียว', 'ผิว', 'ขาว', 'เร็ว', 'เปรี้ยว', 'ข้าว']
     };
-    // one pair per rhyme sound, so answers are never ambiguous
+    const TH_COUNT = [
+      ['แม่ซื้อขนมและนมมาให้ผม', 'กม', 3], ['ฉันชอบวาดภาพ', 'กบ', 2], ['แมวสีขาวหิวข้าว', 'เกอว', 4], ['ยายขายกล้วยสวย', 'เกย', 4],
+      ['ลิงกินกล้วยบนต้นไม้', 'กน', 3], ['พ่อขับรถไปวัด', 'กด', 2], ['น้องร้องเพลงดัง', 'กง', 4], ['นกบินมากินผัก', 'กก', 2]
+    ];
+    const TH_LETTERS = [['ก ข ค ฆ', 'กก'], ['บ ป พ ฟ ภ', 'กบ'], ['น ญ ณ ร ล ฬ', 'กน'], ['ด จ ช ซ ต ถ ท ศ ษ ส', 'กด']];
     function pickPairs(n, exclude = []) {
       const out = [], used = new Set(exclude.map(p => p[3]));
-      for (const p of shuffle(TH_PAIRS)) { if (!used.has(p[3])) { used.add(p[3]); out.push(p); } if (out.length === n) break; }
+      for (const p of shuffle(TH_PAIRS)) { if (!used.has(p[3]) && !out.some(o => o[0] === p[0])) { used.add(p[3]); out.push(p); } if (out.length === n) break; }
       return out;
     }
 
     function genThai(ctx) {
       const MK = Object.keys(TH_MATRA);
-      // ตอนที่ 1: การเขียน (อัตนัย)
+      const others = k => shuffle(MK.filter(x => x !== k)).slice(0, 2);
       const w = pickPairs(10);
       const write = { type: 'fill', inst: 'เลือกคำคล้องจอง ๓ พยางค์ในกรอบที่มีตัวสะกดตรงมาตรา มาเขียนต่อให้ถูกต้อง', short: 'การเขียน (อัตนัย)', cols: 2,
         bank: shuffle(w.map(p => p[1])), items: w.map(p => ({ q: `${p[0]} {_}`, ans: p[1] })) };
+      const ch = pickPairs(10).map(p => ({ q: p[0], choices: shuffle([p[1], ...pickPairs(2, [p]).map(x => x[1])]), ans: p[1] }));
+      const choose = { type: 'choice', inst: 'จงเลือกคำคล้องจองในวงเล็บที่สัมผัสกับคำที่กำหนดให้ แล้ววงกลม', short: 'เลือกคำคล้องจอง', items: ch };
 
-      // ตอนที่ 2: ปรนัย 3 ตัวเลือก 20 ข้อ
+      const kaa = shuffle(TH_MATRA['ก กา']).slice(0, 5).map(x => [x, true]);
+      const notKaa = shuffle(MK.filter(k => k !== 'ก กา')).slice(0, 7).map(k => [pickOne(TH_MATRA[k]), false]);
+      const circle = { type: 'circle', inst: 'วงกลมคำที่อยู่ในมาตรา แม่ ก กา (ไม่มีตัวสะกด)', short: 'แม่ ก กา', words: shuffle([...kaa, ...notKaa]) };
+      const four = shuffle(['กง', 'กม', 'เกย', 'เกอว', 'กน', 'กก']).slice(0, 4);
+      const sortW = four.flatMap(k => shuffle(TH_MATRA[k]).slice(0, 2).map(x => [x, `แม่ ${k}`]));
+      const sortSec = { type: 'sort', inst: 'นำคำที่กำหนดให้เขียนลงในตารางให้ถูกต้องตามมาตราตัวสะกด', short: 'จำแนกมาตรา', words: shuffle(sortW), cats: four.map(k => `แม่ ${k}`) };
+
       const items = [];
-      pickPairs(5).forEach(p => {
-        const d = pickPairs(2, [p]).map(x => x[1]);
-        items.push(mcq(`“${p[0]} ..........” ควรเติมคำคล้องจองในข้อใด`, [p[1], ...d]));
-      });
-      pickPairs(3).forEach(p => {
-        const [a, b] = pickPairs(2, [p]);
-        items.push(mcq('ข้อใดเป็นคำคล้องจองที่ถูกต้อง', [`${p[0]} – ${p[1]}`, `${a[0]} – ${b[1]}`, `${b[0]} – ${p[1]}`]));
-      });
-      pickPairs(3).forEach(p => {
-        items.push(mcq(`“${p[0]} – ${p[1]}” คล้องจองกันด้วยคำที่สะกดด้วยมาตราใด`, [`แม่ ${p[2]}`, ...shuffle(MK.filter(k => k !== p[2])).slice(0, 2).map(k => `แม่ ${k}`)]));
-      });
-      shuffle(MK).slice(0, 3).forEach(k => {
-        items.push(mcq(`คำว่า “${pickOne(TH_MATRA[k])}” สะกดด้วยมาตราใด`, [`แม่ ${k}`, ...shuffle(MK.filter(x => x !== k)).slice(0, 2).map(x => `แม่ ${x}`)]));
-      });
-      shuffle(MK.filter(k => k !== 'ก กา')).slice(0, 3).forEach(k => {
-        items.push(mcq(`คำใดสะกดด้วยแม่ ${k}`, [pickOne(TH_MATRA[k]), ...shuffle(MK.filter(x => x !== k)).slice(0, 2).map(x => pickOne(TH_MATRA[x]))]));
-      });
-      shuffle(MK).slice(0, 2).forEach(k => {
-        const same = shuffle(TH_MATRA[k]).slice(0, 2);
-        const other = pickOne(TH_MATRA[pickOne(MK.filter(x => x !== k))]);
-        items.push(mcq('คำในข้อใดมาตราตัวสะกดต่างจากพวก', [other, ...same]));
-      });
-      {
-        const k = pickOne(MK.filter(x => x !== 'ก กา'));
-        const [wd, right] = shuffle(TH_MATRA[k]);
-        items.push(mcq(`ข้อใดอยู่ในมาตราตัวสะกดเดียวกับคำว่า “${wd}”`, [right, ...shuffle(MK.filter(x => x !== k)).slice(0, 2).map(x => pickOne(TH_MATRA[x]))]));
-      }
-      const mixed = shuffle(items);
-
-      const matraWords = shuffle(MK).slice(0, 8).map(k => [pickOne(TH_MATRA[k]), k]);
-      const matraSec = { type: 'fill', inst: 'เขียนมาตราตัวสะกดของคำต่อไปนี้', short: 'ฝึกมาตราตัวสะกด', cols: 2,
-        pre: `<div class="bank">${MK.map(k => `<span>แม่ ${k}</span>`).join('')}</div>`,
-        items: matraWords.map(x => ({ q: `${x[0]} &nbsp;→ แม่ {_}`, ans: `แม่ ${x[1]}` })) };
-
+      pickPairs(4).forEach(p => items.push(mcq(`ข้อใดคล้องจองกับ “${p[0]}”`, [p[1], ...pickPairs(2, [p]).map(x => x[1])])));
+      pickPairs(3).forEach(p => { const [a, b] = pickPairs(2, [p]); items.push(mcq('ข้อใดเขียนคำคล้องจองถูกต้อง', [`${p[0]} – ${p[1]}`, `${a[0]} – ${b[1]}`, `${b[0]} – ${p[1]}`])); });
+      pickPairs(2).forEach(p => { const [a] = pickPairs(1, [p]); items.push(mcq('ข้อใดไม่คล้องจองกัน', [`${a[0]} – ${p[1]}`, ...pickPairs(2).map(x => `${x[0]} – ${x[1]}`)])); });
+      pickPairs(2).forEach(p => items.push(mcq(`“${p[0]} – ${p[1]}” คล้องจองกันด้วยคำที่สะกดด้วยมาตราใด`, [`แม่ ${p[2]}`, ...others(p[2]).map(k => `แม่ ${k}`)])));
+      shuffle(MK).slice(0, 3).forEach(k => items.push(mcq(`คำว่า “${pickOne(TH_MATRA[k])}” สะกดด้วยมาตราใด`, [`แม่ ${k}`, ...others(k).map(x => `แม่ ${x}`)])));
+      shuffle(MK.filter(k => k !== 'ก กา')).slice(0, 3).forEach(k => items.push(mcq(`คำในข้อใดสะกดด้วยมาตรา แม่ ${k}`, [pickOne(TH_MATRA[k]), ...others(k).map(x => pickOne(TH_MATRA[x]))])));
+      items.push(mcq('ข้อใดไม่มีตัวสะกด (แม่ ก กา)', [pickOne(TH_MATRA['ก กา']), ...others('ก กา').map(x => pickOne(TH_MATRA[x]))]));
+      shuffle(MK).slice(0, 2).forEach(k => { const same = shuffle(TH_MATRA[k]).slice(0, 2); items.push(mcq('คำใดมีตัวสะกดต่างจากพวก', [pickOne(TH_MATRA[pickOne(MK.filter(x => x !== k))]), ...same])); });
+      { const k = pickOne(MK.filter(x => x !== 'ก กา')); const [wd, right] = shuffle(TH_MATRA[k]); items.push(mcq(`ข้อใดอยู่ในมาตราตัวสะกดเดียวกับคำว่า “${wd}”`, [right, ...others(k).map(x => pickOne(TH_MATRA[x]))])); }
+      pickFresh('th-cnt', TH_COUNT, 2, x => x[0]).forEach(c => items.push(mcq(`“${c[0]}” จากประโยคมีคำในมาตรา แม่ ${c[1]} กี่คำ`, [`${toThaiNumerals(c[2])} คำ`, `${toThaiNumerals(c[2] - 1)} คำ`, `${toThaiNumerals(c[2] + 1)} คำ`])));
+      { const l = pickOne(TH_LETTERS); items.push(mcq(`“${l[0]}” เป็นตัวสะกดในมาตราใด`, [`แม่ ${l[1]}`, ...shuffle(TH_LETTERS.filter(x => x !== l)).slice(0, 2).map(x => `แม่ ${x[1]}`)])); }
+      const mixed = shuffle(items).slice(0, 20);
       return [
-        { header: true, topic: 'ตอนที่ ๑ การเขียน · คำคล้องจองที่มีตัวสะกดตรงมาตรา', sections: [write, matraSec] },
-        { sections: [{ type: 'mcq', inst: 'หลักภาษา (ปรนัย) จงวงกลมคำตอบที่ถูกต้อง', short: 'หลักภาษา ข้อ ๑–๑๐', items: mixed.slice(0, 10) }] },
-        { sections: [{ type: 'mcq', inst: 'หลักภาษา (ปรนัย) จงวงกลมคำตอบที่ถูกต้อง (ต่อ)', short: 'หลักภาษา ข้อ ๑๑–๒๐', items: mixed.slice(10, 20), startAt: 11 }] }
+        { header: true, topic: 'ตอนที่ ๑ การเขียน (อัตนัย) · คำคล้องจองที่มีตัวสะกดตรงมาตรา', sections: [write, choose] },
+        { sections: [circle, sortSec] },
+        { sections: [{ type: 'mcq', inst: 'ตอนที่ ๒ หลักภาษา (ปรนัย) จงกากบาท ✗ ทับข้อที่ถูก', short: 'หลักภาษา', items: mixed.slice(0, 10) }] },
+        { sections: [{ type: 'mcq', inst: 'หลักภาษา (ต่อ)', short: 'หลักภาษา', items: mixed.slice(10, 20), startAt: 11 }] }
       ];
     }
 
     /* =====================================================================
-       8) Science IEP — Unit 4 Colours · Unit 5 Staying Healthy
+       8) Science IEP — Unit 4 Colour · Unit 5 How to Keep Our Body Clean
        ===================================================================== */
-    const COLOUR_THINGS = [
-      ['the sun', 'yellow', 'is'], ['a carrot', 'orange', 'is'], ['a strawberry', 'red', 'is'], ['the sky', 'blue', 'is'],
-      ['grass', 'green', 'is'], ['the bananas', 'yellow', 'are'], ['a leaf', 'green', 'is'], ['a tomato', 'red', 'is'],
-      ['an eggplant', 'purple', 'is'], ['the bear', 'brown', 'is'], ['a bat', 'black', 'is'], ['milk', 'white', 'is'],
-      ['snow', 'white', 'is'], ['a pumpkin', 'orange', 'is'], ['a crow', 'black', 'is'], ['chocolate', 'brown', 'is'],
-      ['a pig', 'pink', 'is'], ['a lemon', 'yellow', 'is'], ['a frog', 'green', 'is'], ['the grapes', 'purple', 'are'],
-      ['the sea', 'blue', 'is'], ['a cloud', 'white', 'is'], ['a flamingo', 'pink', 'is']
-    ];
     const COLOURS = ['red', 'blue', 'green', 'yellow', 'pink', 'orange', 'purple', 'black', 'white', 'brown'];
-    const MIX = [['red', 'yellow', 'orange'], ['blue', 'yellow', 'green'], ['red', 'blue', 'purple']];
-    const COL_TF = [
-      ['Red is a primary colour.', true], ['Blue is a primary colour.', true], ['Yellow is a primary colour.', true],
-      ['Green is a primary colour.', false], ['Yellow and blue make green.', true], ['Orange is a secondary colour.', true],
-      ['Purple is made by mixing red and blue.', true], ['Red and yellow make purple.', false], ['There are four primary colours.', false],
-      ['Blue is a secondary colour.', false], ['Red and blue make green.', false]
+    const THING_COL = [['The pineapple is', 'yellow'], ['The strawberry is', 'red'], ['The blue jay is', 'blue'], ['The broccoli is', 'green'],
+      ['The pumpkin is', 'orange'], ['The eggplant is', 'purple'], ['The tomatoes are', 'red'], ['The corns are', 'yellow'],
+      ['The grapes are', 'purple'], ['The sky is', 'blue'], ['The grass is', 'green'], ['The carrot is', 'orange']];
+    const ANIMAL_COL = [['What colour is a polar bear?', 'White', 'Black', 'Green'], ['What colour is a flamingo?', 'Pink', 'Blue', 'Brown'],
+      ['What colour is a frog usually?', 'Green', 'Purple', 'Orange'], ["What colour are a zebra's stripes?", 'Black and white', 'Red and yellow', 'Green and blue'],
+      ['What colour is a goldfish usually?', 'Orange', 'Purple', 'Black'], ["What colour is a tiger's fur?", 'Orange and black', 'Blue and green', 'Pink and white'],
+      ['What colour is a ladybug usually?', 'Red with black spots', 'Yellow with blue spots', 'Green with white spots'], ['What colour is a carrot?', 'Orange', 'Grey', 'Blue'],
+      ['What colour is a panda?', 'Black and white', 'Red and yellow', 'Blue and green'], ['What colour is a sunflower?', 'Yellow', 'Black', 'Blue'],
+      ['What colour traffic light tells cars to stop?', 'Red', 'Yellow', 'Green'], ['What colour is the zebra crossing?', 'Black and white', 'Red and green', 'Orange and white']];
+    const COL_TF = [['Red is a primary colour.', true], ['Blue is a primary colour.', true], ['Yellow is a primary colour.', true], ['Green is a primary colour.', false],
+      ['Yellow and blue make green.', true], ['Orange is a secondary colour.', true], ['Purple is made by mixing red and blue.', true], ['Red and yellow make purple.', false],
+      ['There are four primary colours.', false], ['Blue is a secondary colour.', false], ['Red and blue make green.', false], ['Green, orange and purple are secondary colours.', true]];
+    const COL_GROUP = { Red: ['raspberries', 'strawberries', 'tomatoes', 'cherries'], Blue: ['blueberries', 'the sky', 'the sea'], Orange: ['carrots', 'pumpkins', 'goldfish'],
+      Yellow: ['the sun', 'bananas', 'lemons', 'corn'], Green: ['leaves', 'broccoli', 'frogs', 'grass'] };
+    const CLEAN_TOOL = [['brush my teeth', 'a toothbrush and toothpaste'], ['wash my hair', 'shampoo'], ['dry my body', 'a towel'], ['wash my clothes', 'detergent'],
+      ['cut my fingernails', 'nail clippers'], ['fix my hair', 'a comb'], ['clean my body when I take a bath', 'soap'], ['clean my hands', 'soap and water']];
+    const CLEAN_CIRCLE = [['I use ( ___ ) to clean my hair.', ['shampoo', 'powder', 'toothpaste']], ['I use ( ___ ) to brush my teeth.', ['a toothbrush', 'a comb', 'a towel']],
+      ['I use ( ___ ) to wash my clothes.', ['detergent', 'tomato sauce', 'body wash']], ['I use ( ___ ) to clean my body when I take a bath.', ['soap', 'powder', 'alcohol gel']],
+      ['I use ( ___ ) to cut my fingernails.', ['nail clippers', 'scissors', 'a toothbrush']], ['I use ( ___ ) to clean my teeth.', ['toothpaste', 'detergent', 'shampoo']],
+      ['My aunt washes our clothes in the ( ___ ).', ['washing machine', 'bathtub', 'dishwasher']], ['After taking a bath, Neena fixes her hair with a ( ___ ).', ['comb', 'toothbrush', 'paintbrush']],
+      ['Scrub your body gently with a ( ___ ).', ['sponge', 'toothbrush', 'mirror']]];
+    const CLEAN_FILL = [['Washing your {_} before eating food.', 'hands'], ['Brushing your {_} 2 times a day.', 'teeth'], ['Taking a {_} every day.', 'bath'],
+      ['Washing your hair with {_}.', 'shampoo'], ['Keeping your {_} clean and short.', 'nails'], ['Wearing {_} clothes.', 'clean']];
+    const CAUSE = [['Dirty fingernails', 'Upset stomach'], ['Dirty teeth', 'Toothache'], ['Dirty body', 'Itchy body'], ['Dirty hair', 'Itchy head']];
+    const CLEAN_TF = [['Wash your hands with soap and water after using the toilet.', true], ['Take a bath every day to wash away dirt from our skin.', true],
+      ['Brush your teeth twice a day: in the morning and before bedtime.', true], ['Use shampoo and soap to keep your teeth clean.', false],
+      ['Wear dirty clothes every day.', false], ['Keep your nails short to avoid germs and bacteria.', true], ['Cover your nose with tissue paper when you sneeze or cough.', true],
+      ['Wash your hair with detergent to keep it clean.', false], ['Wash your clothes with detergent and a washing machine.', true], ['Brush your teeth twice a month.', false],
+      ['Not washing your hair can cause an itchy head.', true], ['Not brushing your teeth can cause a toothache.', true], ['Dry your hair with a towel after washing it.', true]];
+    const SCI_LISTEN = [
+      ['What are the three secondary colours?', 'Purple, Orange, Green', 'Brown, Pink, Blue', 'Yellow, Red, Blue'], ['What are the three primary colours?', 'Red, Yellow, Blue', 'Purple, Green, Orange', 'Red, White, Blue'],
+      ['Which colours make orange?', 'yellow and red', 'red and blue', 'green and yellow'], ['Which colours make purple?', 'red and blue', 'yellow and red', 'green and yellow'],
+      ['What colour do you need to paint a strawberry?', 'red', 'blue', 'purple'], ["What's the best thing to do after using the toilet?", 'Wash your hands.', 'Cut your hair.', 'Look at the mirror.'],
+      ['These are things to clean your clothes, EXCEPT ...', 'Chocolate', 'Detergent', 'Washing machine'], ['How often do we brush our teeth?', 'At least twice a day', 'Once a month', 'Three times a week'],
+      ['Which one could cause bad body odour?', 'Germs and bacteria', 'Clean clothes', 'Soap and water'], ['Why do we need to wash our hair?', 'You will have healthy and shiny hair.', 'You will grow taller.', 'You will not feel hungry.'],
+      ['What do we use to dry our body?', 'A towel', 'A tissue', 'A carpet'], ['Why should we keep our nails short?', 'To keep germs away', 'To help germs grow', 'To make them colourful'],
+      ['What will happen if we mix blue and red?', 'We get purple.', 'We get green.', 'We get orange.'], ['All of these are green, EXCEPT ...', 'raspberry', 'grass', 'leaves'],
+      ['Mom buys an orange pumpkin, green broccoli and purple grapes. What colour is the pumpkin?', 'Orange', 'Blue', 'Purple'],
+      ['The boy spills tomato sauce on his white shirt. What colour is the stain?', 'Red', 'Green', 'Blue'],
+      ['Elsa needs these things to take a bath, EXCEPT ...', 'detergent', 'soap', 'a sponge'], ['When should we wash our hands?', 'After using the toilet', 'After watching TV', 'Only before going to bed']
     ];
-    const HEALTHY = [['apples', 'Healthy'], ['carrots', 'Healthy'], ['milk', 'Healthy'], ['fish', 'Healthy'], ['rice', 'Healthy'], ['vegetables', 'Healthy'], ['bananas', 'Healthy'], ['eggs', 'Healthy'],
-      ['candy', 'Unhealthy'], ['soda', 'Unhealthy'], ['chips', 'Unhealthy'], ['doughnuts', 'Unhealthy'], ['French fries', 'Unhealthy'], ['lollipops', 'Unhealthy']];
-    const HEALTH_FILL = [
-      ['Wash your {_} before eating.', 'hands'], ['Brush your {_} two times a day.', 'teeth'], ['Drink a lot of {_} every day.', 'water'],
-      ['{_} every day to keep your body strong.', 'Exercise'], ['Go to {_} early and sleep well.', 'bed'], ['Eat fruits and {_}.', 'vegetables'],
-      ['{_} can make us sick.', 'Germs']
-    ];
-    const HEALTH_MCQ = [
-      ['How can we stay healthy?', 'Eat healthy food.', 'Eat candy every day.', 'Sleep very late.'],
-      ['When should we wash our hands?', 'Before we eat.', 'Never.', 'Only on Sunday.'],
-      ['How many times should we brush our teeth a day?', 'Two times', 'Zero times', 'Ten times'],
-      ['Which is a healthy snack?', 'An apple', 'A lollipop', 'A can of soda'],
-      ['Which helps our body grow strong?', 'Exercise', 'Watching TV all day', 'Eating sweets'],
-      ['What should you do when you sneeze?', 'Cover your mouth and nose.', 'Sneeze on your friend.', 'Do nothing.'],
-      ['Which drink is the best for our body?', 'Water', 'Soda', 'Sweet tea'],
-      ['What can make us sick?', 'Germs', 'Water', 'Sleep']
+    const COL_STORIES = [
+      (k, c) => ({ txt: `Today, ${k} is wearing a ${c[0]} shirt and ${c[1]} jeans. ${k} is going to the zoo with the family. ${k} sees a ${c[2]} giraffe, a black and white zebra and a brown monkey. ${k} takes photos with a ${c[3]} camera. It is a colourful day at the zoo!`,
+        q: [[`What colour is ${k}'s shirt?`, c[0]], [`What colour are ${k}'s jeans?`, c[1]], [`What colour is the camera?`, c[3]], ['Which animal is black and white?', 'zebra', ['monkey', 'giraffe']], [`${k} sees a ____ giraffe.`, c[2]]] }),
+      (k, c) => ({ txt: `${k} puts on a ${c[0]} dress and ${c[1]} shoes. She carries a ${c[2]} bag and walks to her ${c[3]} house. At the house, she meets a black cat. The cat sits on the yellow sofa. They play together in the living room.`,
+        q: [[`What colour is ${k}'s dress?`, c[0]], [`What colour are ${k}'s shoes?`, c[1]], [`What colour is ${k}'s bag?`, c[2]], [`What colour is ${k}'s house?`, c[3]], ['What animal sits on the yellow sofa?', 'cat', ['dog', 'giraffe']]] }),
+      (k, c) => ({ txt: `Today, ${k} goes to the playground with the family. ${k} sees a ${c[0]} balloon and likes a ${c[1]} kite. The sister likes a ${c[2]} doll. Mother buys some ${c[3]} candies. They sit on a brown mat. It is a wonderful day!`,
+        q: [['What colour is the balloon?', c[0]], ['What colour is the kite?', c[1]], ['What colour is the doll?', c[2]], ['What colour are the candies?', c[3]], ['What colour is the mat?', 'brown']] })
     ];
 
     function genSciIEP(ctx) {
       const prim = { type: 'fill', inst: 'Write the primary colours and the secondary colours.', short: 'Primary & secondary',
-        bank: shuffle(['red', 'yellow', 'blue', 'orange', 'green', 'purple']),
-        items: [{ q: 'Primary colours: {_} {_} {_}', ans: 'red, yellow, blue' }, { q: 'Secondary colours: {_} {_} {_}', ans: 'orange, green, purple' }] };
-      const mix = { type: 'fill', inst: 'Mixing colours.', short: 'Mixing', cols: 1,
-        items: shuffle(MIX).map(m => { const [a, b] = shuffle([m[0], m[1]]); return { q: `${cap(a)} + ${b} = {_}`, ans: m[2] }; }) };
-      const tf = { type: 'tf', inst: 'True or False? Write ✓ (True) or ✗ (False).', short: 'True / False',
-        items: pickFresh('sci-coltf', COL_TF, 6, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) };
-      const thingQ = pickFresh('sci-colour', COLOUR_THINGS, 6, x => x[0]);
-      const circ = { type: 'choice', inst: 'Circle the correct colour word.', short: 'Colour words', cols: 2,
-        items: thingQ.map(t => ({ q: `${cap(t[0])} ${t[2]} ____.`, choices: shuffle([t[1], pickOne(COLOURS.filter(c => c !== t[1]))]), ans: t[1] })) };
-      const objCol = { type: 'fill', inst: 'Write the colours.', short: 'Flag & traffic light',
-        items: [{ q: 'The Thai flag: {_} {_} {_}', ans: 'red, white, blue' }, { q: 'The traffic light: {_} {_} {_}', ans: 'red, yellow (amber), green' }] };
-      const kid = pickOne(['Lily', 'Mia', 'Anna', 'Ploy']);
-      const [dress, shoes, tree, fly, flower, cam] = [pickOne(['red', 'pink', 'blue', 'yellow']), pickOne(['white', 'black']), 'green', pickOne(['yellow', 'orange', 'blue']), pickOne(['pink', 'red', 'purple']), pickOne(['purple', 'blue', 'black'])];
-      const animal = pickOne([['dog', 'brown'], ['cat', 'white'], ['rabbit', 'white'], ['duck', 'yellow']]);
-      const place = pickOne(['park', 'garden', 'farm']);
-      const storyTxt = `Today, ${kid} is wearing a ${dress} dress and ${shoes} shoes. She is going to the ${place} with her mother. ${kid} sees a ${tree} tree, a ${fly} butterfly and a ${flower} flower. She also sees a ${animal[1]} ${animal[0]}. ${kid} takes photos with her ${cam} camera. It is a colourful day!`;
-      const story = { type: 'mcq', inst: 'Read the story and choose the correct answer.', short: 'Reading', pre: `<div class="passage">${storyTxt}</div>`,
-        items: [
-          mcq(`What colour is ${kid}'s dress?`, [cap(dress), ...shuffle(COLOURS.filter(c => c !== dress)).slice(0, 2).map(cap)]),
-          mcq(`Where is ${kid} going?`, [`The ${place}`, ...shuffle(['The zoo', 'The school', 'The beach'])].slice(0, 3)),
-          mcq('What colour is the butterfly?', [cap(fly), ...shuffle(COLOURS.filter(c => c !== fly)).slice(0, 2).map(cap)]),
-          mcq(`What animal does ${kid} see?`, [`A ${animal[0]}`, ...shuffle(['A monkey', 'A zebra', 'A lion'])].slice(0, 3)),
-          mcq(`What colour is ${kid}'s camera?`, [cap(cam), ...shuffle(COLOURS.filter(c => c !== cam)).slice(0, 2).map(cap)])
-        ] };
-      const hf = [...pickFresh('sci-h', HEALTHY.filter(x => x[1] === 'Healthy'), 5, x => x[0]), ...pickFresh('sci-u', HEALTHY.filter(x => x[1] === 'Unhealthy'), 3, x => x[0])];
-      const hClass = { type: 'choice', inst: 'Unit 5 · Is it healthy or unhealthy food?', short: 'Healthy food', cols: 2,
-        items: shuffle(hf).map(x => ({ q: cap(x[0]), choices: ['Healthy', 'Unhealthy'], ans: x[1] })) };
-      const hFill = pickFresh('sci-hf', HEALTH_FILL, 5, x => x[0]);
-      const hF = { type: 'fill', inst: 'Unit 5 · Fill in the blanks with the words in the box.', short: 'Healthy habits',
-        bank: shuffle(hFill.map(x => x[1])), items: hFill.map(x => ({ q: x[0], ans: x[1] })) };
-      const hM = { type: 'mcq', inst: 'Unit 5 · Choose the correct answer.', short: 'Staying healthy',
-        items: pickFresh('sci-hm', HEALTH_MCQ, 5, x => x[0]).map(x => mcq(x[0], x.slice(1))) };
+        items: [{ q: 'Primary colours: (1) {_} (2) {_} (3) {_}', ans: 'red, yellow, blue' }, { q: 'Secondary colours: (1) {_} (2) {_} (3) {_}', ans: 'orange, green, purple' }] };
+      const mix = { type: 'fill', inst: 'Mixing colours.', short: 'Mixing', cols: 2,
+        items: shuffle([['red', 'yellow', 'orange'], ['blue', 'yellow', 'green'], ['red', 'blue', 'purple']]).map(m => { const [a, b] = shuffle([m[0], m[1]]); return { q: `${cap(a)} + ${b} = {_}`, ans: m[2] }; }) };
+      const tc = pickFresh('sci-tc', THING_COL, 6, x => x[0]);
+      const thing = { type: 'fill', inst: 'Write the correct colour.', short: 'Colours of things', cols: 2, items: tc.map(t => ({ q: `${t[0]} {_}.`, ans: t[1] })) };
+      const objCol = { type: 'fill', inst: 'Write the correct colours of the objects.', short: 'Flag & traffic light',
+        items: [{ q: 'The Thai flag: {_} {_} {_}', ans: 'red, white, blue' }, { q: 'The traffic light: {_} {_} {_}', ans: 'red, yellow, green' }] };
+      const am = { type: 'mcq', inst: 'Choose the correct answer.', short: 'What colour?', cols: 2, items: pickFresh('sci-am', ANIMAL_COL, 8, x => x[0]).map(x => mcq(x[0], x.slice(1))) };
+      const tf = { type: 'tf', inst: 'True or False? Write ✓ (True) or ✗ (False).', short: 'True / False', items: pickFresh('sci-ctf', COL_TF, 6, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) };
+      const k = pickOne(['Lily', 'July', 'Tom', 'Anna', 'Nobita']);
+      const cols = shuffle(['red', 'blue', 'green', 'pink', 'purple', 'orange', 'yellow']).slice(0, 4);
+      const st = pickOne(COL_STORIES)(k, cols);
+      const story = { type: 'mcq', inst: 'Read the story and answer the questions.', short: 'Reading', pre: `<div class="passage">${st.txt}</div>`,
+        items: st.q.map(q => q[2] ? mcq(q[0], [cap(q[1]), ...q[2].map(cap)]) : mcq(q[0], [cap(q[1]), ...shuffle(COLOURS.filter(c => c !== q[1])).slice(0, 2).map(cap)])) };
+      const gKeys = shuffle(Object.keys(COL_GROUP)).slice(0, 3);
+      const group = { type: 'sort', inst: 'Classify these things into the correct colour group.', short: 'Colour groups', words: shuffle(gKeys.flatMap(g => shuffle(COL_GROUP[g]).slice(0, 2).map(w => [w, g]))), cats: gKeys };
+
+      const tools = pickFresh('sci-tool', CLEAN_TOOL, 6, x => x[0]);
+      const toolM = { type: 'match', inst: 'Unit 5 · Match. What do I use?', short: 'Keep our body clean', pairs: tools.map(t => [`I ${t[0]}.`, t[1]]) };
+      const circ = { type: 'choice', inst: 'Circle the correct answer.', short: 'Circle', items: pickFresh('sci-cc', CLEAN_CIRCLE, 6, x => x[0]).map(x => ({ q: x[0], choices: shuffle(x[1]), ans: x[1][0] })) };
+      const cf = { type: 'fill', inst: 'Keep the body clean by ... Fill in the blanks.', short: 'Clean body', bank: shuffle(CLEAN_FILL.map(x => x[1])), items: CLEAN_FILL.map(x => ({ q: x[0], ans: x[1] })) };
+      const ce = { type: 'match', inst: 'Read and match the cause and the effect.', short: 'Cause & effect', pairs: CAUSE };
+      const ctf = { type: 'tf', inst: 'Write ✓ (True) or ✗ (False).', short: 'True / False', items: pickFresh('sci-cleantf', CLEAN_TF, 8, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) };
+      const li = { type: 'mcq', listen: true, inst: 'Listening Test: a parent reads each question from the answer page. Choose the correct answer.', short: 'Listening', cols: 2,
+        items: pickFresh('sci-li', SCI_LISTEN, 10, x => x[0]).map(x => listenItem(x[0], x.slice(1))) };
       return [
-        { header: true, topic: 'Unit 4 Colours · Unit 5 Staying Healthy', sections: [prim, mix, tf] },
-        { sections: [circ, objCol, story] },
-        { sections: [hClass, hF, hM] }
+        { header: true, topic: 'Unit 4 Colour · Unit 5 How to Keep Our Body Clean', sections: [prim, mix, thing] },
+        { sections: [objCol, am] },
+        { sections: [tf, story] },
+        { sections: [group, toolM] },
+        { sections: [circ, ce] },
+        { sections: [cf, ctf] },
+        { sections: [li] }
       ];
     }
 
@@ -1804,121 +1857,210 @@
        9) วิทยาศาสตร์และเทคโนโลยี — หน่วยที่ 3 วัสดุและการเกิดเสียง
        ===================================================================== */
     const SCI_OBJ = [
-      { n: 'เก้าอี้ไม้', t: 'ของใช้', m: 'ไม้' }, { n: 'ตัวต่อไม้', t: 'ของเล่น', m: 'ไม้' }, { n: 'ตุ๊กตาผ้า', t: 'ของเล่น', m: 'ผ้า' },
-      { n: 'ลูกโป่ง', t: 'ของเล่น', m: 'ยาง' }, { n: 'สมุด', t: 'ของใช้', m: 'กระดาษ' }, { n: 'ลูกข่างไม้', t: 'ของเล่น', m: 'ไม้' },
-      { n: 'การ์ดเกม', t: 'ของเล่น', m: 'กระดาษ' }, { n: 'หวีพลาสติก', t: 'ของใช้', m: 'พลาสติก' }, { n: 'หุ่นยนต์พลาสติก', t: 'ของเล่น', m: 'พลาสติก' },
-      { n: 'ตะเกียบไม้', t: 'ของใช้', m: 'ไม้' }, { n: 'ช้อนโลหะ', t: 'ของใช้', m: 'โลหะ' }, { n: 'แก้วน้ำใส', t: 'ของใช้', m: 'แก้ว' },
-      { n: 'ขวดน้ำพลาสติก', t: 'ของใช้', m: 'พลาสติก' }, { n: 'ถุงผ้า', t: 'ของใช้', m: 'ผ้า' }, { n: 'ครกหิน', t: 'ของใช้', m: 'หิน' },
-      { n: 'กระถางดินเผา', t: 'ของใช้', m: 'ดินเผา' }, { n: 'ลูกบอลยาง', t: 'ของเล่น', m: 'ยาง' }, { n: 'ยางลบ', t: 'ของใช้', m: 'ยาง' },
-      { n: 'เสื้อ', t: 'ของใช้', m: 'ผ้า' }, { n: 'ว่าวกระดาษ', t: 'ของเล่น', m: 'กระดาษ' }, { n: 'กระทะเหล็ก', t: 'ของใช้', m: 'โลหะ' },
-      { n: 'ลูกแก้ว', t: 'ของเล่น', m: 'แก้ว' }
+      { n: 'เก้าอี้ไม้', t: 'ของใช้' }, { n: 'ตัวต่อไม้', t: 'ของเล่น' }, { n: 'ตุ๊กตาผ้า', t: 'ของเล่น' }, { n: 'ลูกโป่ง', t: 'ของเล่น' }, { n: 'สมุด', t: 'ของใช้' },
+      { n: 'ลูกข่าง', t: 'ของเล่น' }, { n: 'หวี', t: 'ของใช้' }, { n: 'หุ่นยนต์', t: 'ของเล่น' }, { n: 'ตะเกียบ', t: 'ของใช้' }, { n: 'ช้อน', t: 'ของใช้' },
+      { n: 'แก้วน้ำ', t: 'ของใช้' }, { n: 'ขวดน้ำ', t: 'ของใช้' }, { n: 'รถบังคับ', t: 'ของเล่น' }, { n: 'หม้อ', t: 'ของใช้' }, { n: 'จรวดกระดาษ', t: 'ของเล่น' },
+      { n: 'ลูกบอล', t: 'ของเล่น' }, { n: 'กรรไกร', t: 'ของใช้' }, { n: 'ว่าว', t: 'ของเล่น' }, { n: 'รองเท้าแตะ', t: 'ของใช้' }, { n: 'ตุ๊กตาหมี', t: 'ของเล่น' }
     ];
-    const SCI_MANY = [['กรรไกร', 'หลายชนิด'], ['ร่ม', 'หลายชนิด'], ['นาฬิกา', 'หลายชนิด'], ['รถไขลาน', 'หลายชนิด'], ['ตะหลิว', 'หลายชนิด'],
-      ['แว่นตา', 'หลายชนิด'], ['รถจักรยาน', 'หลายชนิด'], ['ถุงผ้า', '1 ชนิด'], ['ขวดน้ำพลาสติก', '1 ชนิด'], ['ครกหิน', '1 ชนิด'],
-      ['ช้อนโลหะ', '1 ชนิด'], ['ตะเกียบไม้', '1 ชนิด'], ['ลูกโป่ง', '1 ชนิด']];
-    const SCI_PROP = [['ยาง', 'ยืดหยุ่นได้ ดึงแล้วกลับคืนรูปเดิม'], ['แก้ว', 'ใส มองทะลุผ่านได้ ตกแล้วแตก'], ['หิน', 'แข็งและหนัก'],
-      ['ผ้า', 'นุ่ม พับได้'], ['กระดาษ', 'ฉีกขาดได้ง่าย'], ['โลหะ', 'แข็ง ผิวเป็นมันวาว'], ['พลาสติก', 'น้ำหนักเบา กันน้ำได้'], ['ไม้', 'แข็ง ลอยน้ำได้']];
-    const SCI_MAT_MCQ = [
-      ['วัสดุใดใส มองทะลุผ่านได้', 'แก้ว', 'ไม้', 'ผ้า'], ['วัสดุใดยืดหยุ่นได้', 'ยาง', 'หิน', 'แก้ว'],
-      ['วัสดุใดฉีกขาดได้ง่าย', 'กระดาษ', 'โลหะ', 'หิน'], ['วัสดุใดนุ่ม ใช้ตัดเย็บเสื้อผ้า', 'ผ้า', 'ไม้', 'แก้ว'],
-      ['วัสดุใดตกแล้วแตกง่าย', 'แก้ว', 'ผ้า', 'ยาง'], ['วัสดุใดนำความร้อนได้ดี จึงใช้ทำหม้อ', 'โลหะ', 'กระดาษ', 'ผ้า'],
-      ['วัสดุใดลอยน้ำได้', 'ไม้', 'หิน', 'โลหะ'], ['เสื้อกันฝนควรทำจากวัสดุใด', 'พลาสติก', 'กระดาษ', 'ผ้าฝ้าย']
+    const SCI_MANY = [['กรรไกร', 'หลายชนิด'], ['ร่ม', 'หลายชนิด'], ['นาฬิกา', 'หลายชนิด'], ['รถไขลาน', 'หลายชนิด'], ['รองเท้าผ้าใบ', 'หลายชนิด'],
+      ['กบเหลาดินสอ', 'หลายชนิด'], ['รถจักรยาน', 'หลายชนิด'], ['ถุงผ้า', '1 ชนิด'], ['ขวดน้ำพลาสติก', '1 ชนิด'], ['ครกหิน', '1 ชนิด'],
+      ['ช้อนโลหะ', '1 ชนิด'], ['ลูกโป่ง', '1 ชนิด'], ['แจกันแก้ว', '1 ชนิด'], ['ยางลบ', '1 ชนิด']];
+    const MAT_DESC = [['กระดาษ', 'เป็นแผ่นบาง น้ำหนักเบา ฉีกขาดง่าย ดูดซับน้ำได้'], ['หิน', 'แข็งมาก น้ำหนักมาก ยืดหยุ่นไม่ได้ นำมาทำครกได้'],
+      ['ยาง', 'ยืดหยุ่นได้ดี อ่อนนุ่ม ไม่นำความร้อน กันน้ำได้'], ['โลหะ', 'แข็ง ทนทาน ผิวมันวาว นำความร้อนได้ดี ใช้ทำหม้อ'],
+      ['ผ้า', 'อ่อนนุ่ม ดูดซับน้ำได้ดี พับได้ ใช้ทำเสื้อผ้า'], ['พลาสติก', 'น้ำหนักเบา น้ำซึมผ่านไม่ได้ ใช้ทำขวดน้ำ'],
+      ['ไม้', 'ได้จากต้นไม้ แข็ง ถ้าโดนน้ำนาน ๆ อาจผุได้'], ['แก้ว', 'แข็ง โปร่งใส แตกหักง่ายเมื่อตกหล่น']];
+    const PROP_SETS = [
+      { cats: ['แข็ง', 'นุ่ม'], items: [['ช้อนโลหะ', 'แข็ง'], ['เก้าอี้ไม้', 'แข็ง'], ['แก้วน้ำ', 'แข็ง'], ['ครกหิน', 'แข็ง'], ['เหรียญ', 'แข็ง'], ['ตุ๊กตาผ้า', 'นุ่ม'], ['ผ้าเช็ดหน้า', 'นุ่ม'], ['เสื้อยืด', 'นุ่ม'], ['หมอน', 'นุ่ม'], ['ถุงเท้า', 'นุ่ม']] },
+      { cats: ['ยืดหยุ่นได้', 'ยืดหยุ่นไม่ได้'], items: [['ลูกโป่ง', 'ยืดหยุ่นได้'], ['ถุงมือยาง', 'ยืดหยุ่นได้'], ['ยางรัดของ', 'ยืดหยุ่นได้'], ['ห่วงยาง', 'ยืดหยุ่นได้'], ['เหรียญ', 'ยืดหยุ่นไม่ได้'], ['ช้อนโลหะ', 'ยืดหยุ่นไม่ได้'], ['ครกหิน', 'ยืดหยุ่นไม่ได้'], ['แก้วน้ำ', 'ยืดหยุ่นไม่ได้'], ['โต๊ะไม้', 'ยืดหยุ่นไม่ได้']] },
+      { cats: ['มันวาว', 'ไม่มันวาว'], items: [['เหรียญ', 'มันวาว'], ['ช้อนโลหะ', 'มันวาว'], ['กุญแจ', 'มันวาว'], ['หม้อสแตนเลส', 'มันวาว'], ['เก้าอี้ไม้', 'ไม่มันวาว'], ['ตุ๊กตาผ้า', 'ไม่มันวาว'], ['กระดาษ', 'ไม่มันวาว'], ['ผ้าเช็ดหน้า', 'ไม่มันวาว']] }
     ];
-    const SOUND_LOUD = [['เสียงฟ้าร้อง', 'ดัง'], ['เสียงแตรรถ', 'ดัง'], ['เสียงเครื่องบิน', 'ดัง'], ['เสียงประทัด', 'ดัง'], ['เสียงไซเรนรถพยาบาล', 'ดัง'],
-      ['เสียงกระซิบ', 'เบา'], ['เสียงใบไม้ปลิว', 'เบา'], ['เสียงเข็มนาฬิกาเดิน', 'เบา'], ['เสียงแมวเดิน', 'เบา'], ['เสียงหายใจ', 'เบา']];
-    const INSTR = [['กลอง', 'ตี'], ['ระนาด', 'ตี'], ['ฉิ่ง', 'ตี'], ['ขลุ่ย', 'เป่า'], ['แตร', 'เป่า'], ['กีตาร์', 'ดีด'], ['ซอ', 'สี']];
-    const SOUND_MCQ = [
-      ['เสียงเกิดจากอะไร', 'การสั่นของวัตถุ', 'แสงสว่าง', 'ความร้อน'],
-      ['สิ่งที่ทำให้เกิดเสียง เรียกว่าอะไร', 'แหล่งกำเนิดเสียง', 'แหล่งน้ำ', 'แหล่งอาหาร'],
-      ['ตีกลองแรง ๆ เสียงจะเป็นอย่างไร', 'ดังขึ้น', 'เบาลง', 'เงียบ'],
-      ['ตีกลองเบา ๆ เสียงจะเป็นอย่างไร', 'เบาลง', 'ดังขึ้น', 'ไม่มีเสียง'],
-      ['อวัยวะใดใช้ฟังเสียง', 'หู', 'ตา', 'จมูก'],
-      ['เมื่อได้ยินเสียงดังมาก ควรทำอย่างไร', 'ปิดหูหรือเดินออกห่าง', 'เข้าไปฟังใกล้ ๆ', 'ตะโกนแข่ง'],
-      ['เมื่อเราพูด แล้วเอามือแตะที่คอ จะรู้สึกอย่างไร', 'คอสั่น', 'คอเย็น', 'ไม่รู้สึกอะไร'],
-      ['ดีดหนังยางที่ขึงไว้ หนังยางจะเป็นอย่างไรจึงเกิดเสียง', 'สั่น', 'ขาด', 'หยุดนิ่ง'],
-      ['ข้อใดเป็นแหล่งกำเนิดเสียง', 'ระฆังที่ถูกตี', 'หมอนที่วางอยู่', 'ก้อนหินที่วางนิ่ง'],
-      ['ข้อใดไม่ควรทำ', 'เปิดเพลงดังมากใกล้หู', 'พูดคุยด้วยเสียงพอดี', 'ปิดหูเมื่อเสียงดัง']
-    ];
+    const MAT_TF = [['วัสดุ คือ สิ่งที่นำมาใช้ทำเป็นวัตถุ เช่น ไม้ โลหะ พลาสติก', true], ['ลูกแก้วทำจากแก้ว มีสมบัติใส แข็ง แต่แตกง่าย', true],
+      ['ตุ๊กตาผ้าเป็นของเล่น ทำจากผ้า มีสมบัตินุ่ม', true], ['โลหะมีสมบัติแข็ง นำความร้อนและนำไฟฟ้าได้ดี', true], ['โลหะที่โดนความชื้นนาน ๆ อาจเกิดสนิมได้', true],
+      ['ยางมีสมบัติยืดหยุ่น ไม่นำไฟฟ้า และไม่นำความร้อน', true], ['ลูกโป่งทำจากยาง มีสมบัติยืดหยุ่นได้ดี', true], ['รองเท้าผ้าใบทำจากผ้าและยาง จัดเป็นวัตถุที่ทำจากวัสดุหลายชนิด', true],
+      ['แก้วแตกง่าย จึงไม่นิยมนำมาทำของเล่นเด็ก', true], ['ผ้ามีสมบัตินุ่ม และดูดซับน้ำได้ดี', true],
+      ['หินมีสมบัติอ่อนนุ่มและยืดหยุ่นได้ดี', false], ['เสื้อกันฝนทำจากผ้า เพราะซึมซับน้ำได้ดี', false], ['กรรไกรทำจากวัสดุชนิดเดียว คือ ยาง', false],
+      ['กระทะควรทำจากพลาสติก เพราะนำความร้อนได้ดี', false], ['กระดาษหนังสือพิมพ์ยืดหยุ่นดี และกันน้ำได้', false], ['เหรียญสิบบาทอ่อนนุ่มและยืดหยุ่นได้ดี', false],
+      ['ตู้เสื้อผ้า โต๊ะ กระจก จัดเป็นของเล่น', false], ['กุญแจทำจากวัสดุชนิดเดียว คือ พลาสติก', false], ['แจกันแก้วจัดเป็นวัตถุที่ทำจากวัสดุหลายชนิด', false]];
+    const CRIT = [['กลุ่ม 1: ผ้าเช็ดหน้า เสื้อ กางเกง | กลุ่ม 2: ถังน้ำ ขวดน้ำ แก้วพลาสติก', 'ชนิดของวัสดุ', 'สี', 'รูปร่าง'],
+      ['ช้อน ส้อม กุญแจ ลูกบิดประตู อยู่กลุ่มเดียวกัน ใช้เกณฑ์ใดจัดกลุ่ม', 'ชนิดของวัสดุ', 'สี', 'รูปร่าง'],
+      ['กลุ่ม 1: เสื้อยืด พรมเช็ดเท้า | กลุ่ม 2: รถบังคับ ตุ๊กตา ตัวต่อไม้', 'การนำไปใช้ (ของใช้ / ของเล่น)', 'สี', 'ความมันวาว'],
+      ['กลุ่ม 1: ลูกโป่ง ยางรัดของ | กลุ่ม 2: เหรียญ ช้อน', 'สภาพยืดหยุ่น', 'สี', 'ขนาด'],
+      ['กลุ่ม 1: ตุ๊กตาผ้า หมอน | กลุ่ม 2: ครกหิน เก้าอี้ไม้', 'ความแข็ง', 'สี', 'รูปร่าง'],
+      ['กลุ่ม 1: กุญแจ เหรียญ | กลุ่ม 2: กระดาษ ผ้าเช็ดหน้า', 'ความมันวาวของพื้นผิว', 'ขนาด', 'การนำไปใช้'],
+      ['โต๊ะหิน รูปแกะสลักหิน แจกันหิน อยู่กลุ่มเดียวกัน ใช้เกณฑ์ใดจัดกลุ่ม', 'ชนิดของวัสดุ', 'สี', 'ความยืดหยุ่น']];
+    const CIRCLE_WRITE = [['ตุ๊กตาหมี เสื้อยืด ถุงเท้า ทำจากวัสดุใด', ['ผ้า', 'แก้ว', 'พลาสติก']], ['ต้องการวัสดุที่นำความร้อนได้ดีมาทำตัวหม้อ ควรเลือกวัสดุใด', ['โลหะ', 'กระดาษ', 'ยาง']],
+      ['วัสดุใดไม่เหมาะนำมาทำของเล่น เพราะแตกหักง่าย', ['แก้ว', 'พลาสติก', 'กระดาษ']], ['วัตถุใดทำจากวัสดุเพียงชนิดเดียว', ['ยางลบ', 'กบเหลาดินสอ', 'ดินสอ']],
+      ['วัตถุใดทำจากวัสดุที่มีสภาพยืดหยุ่นได้ดี', ['ยางรัดของ', 'ถังน้ำ', 'ซองจดหมาย']], ['หนังสือ ซองจดหมาย กล่อง ทำจากวัสดุใด', ['กระดาษ', 'โลหะ', 'พลาสติก']],
+      ['ลูกบอล ลูกบาส ลูกโป่ง ทำจากวัสดุใด', ['ยาง', 'ไม้', 'แก้ว']], ['กระจก ขวดโหล หลอดทดลอง ทำจากวัสดุใด', ['แก้ว', 'ผ้า', 'ไม้']],
+      ['กระดาษนำไปทำเป็นวัตถุใดได้', ['สมุด', 'ปากกา', 'ยางลบ']], ['ไม้บรรทัด ตู้ยา โต๊ะ (ไม้) อยู่กลุ่มเดียวกัน วัตถุใดอยู่กลุ่มเดียวกันได้', ['ประตูไม้', 'กรรไกร', 'สมุด']]];
+    const SOUND_EVENT = [['มะนาวนอนหลับบนเตียงเงียบ ๆ', 'ไม่เกิดเสียง'], ['คุณแม่และฉันนั่งสมาธิ', 'ไม่เกิดเสียง'], ['สิงโตร้องคำรามในป่าใหญ่', 'เกิดเสียง'],
+      ['ป้าดาดูข่าวจากโทรทัศน์', 'เกิดเสียง'], ['ฟอสนั่งคุยกับฟลุ๊ค', 'เกิดเสียง'], ['มาสเตอร์ยืนสอนหน้าห้องเรียน', 'เกิดเสียง'],
+      ['ขวดแก้ววางนิ่งอยู่บนโต๊ะ', 'ไม่เกิดเสียง'], ['นนท์เป่าขลุ่ยให้พลอยฟัง', 'เกิดเสียง'], ['น้องอ่านหนังสือในใจ', 'ไม่เกิดเสียง'], ['ไก่ขันตอนเช้า', 'เกิดเสียง']];
+    const SOUND_SRC = [['ฟ้าผ่า', 'ธรรมชาติ'], ['สุนัขเห่า', 'ธรรมชาติ'], ['ฝนตก', 'ธรรมชาติ'], ['น้ำตก', 'ธรรมชาติ'], ['ไก่ขัน', 'ธรรมชาติ'], ['สิงโตคำราม', 'ธรรมชาติ'],
+      ['ตีระนาด', 'มนุษย์สร้างขึ้น'], ['รถไฟ', 'มนุษย์สร้างขึ้น'], ['ตีกลอง', 'มนุษย์สร้างขึ้น'], ['เป่าขลุ่ย', 'มนุษย์สร้างขึ้น'], ['เครื่องบิน', 'มนุษย์สร้างขึ้น'],
+      ['เป่านกหวีด', 'มนุษย์สร้างขึ้น'], ['แตรรถยนต์', 'มนุษย์สร้างขึ้น']];
+    const SOUND_MCQ = [['เสียงเกิดจากอะไร', 'การสั่นสะเทือนของวัตถุ', 'แสงสว่าง', 'ความร้อน'], ['สิ่งที่ทำให้เกิดเสียง เรียกว่าอะไร', 'แหล่งกำเนิดเสียง', 'แหล่งน้ำ', 'แหล่งอาหาร'],
+      ['อวัยวะใดเกิดการสั่นสะเทือนขณะที่เราพูดหรือส่งเสียง', 'เส้นเสียง', 'จมูก', 'หู'], ['อวัยวะใดใช้ในการรับเสียง', 'หู', 'ปาก', 'ตา'],
+      ['หากวัตถุหยุดการสั่นสะเทือน เสียงจะเป็นอย่างไร', 'ไม่เกิดเสียง', 'เสียงดังขึ้น', 'เสียงเบาลง'], ['ตีกลองแรง ๆ เสียงจะเป็นอย่างไร', 'ดังขึ้น', 'เบาลง', 'เงียบ'],
+      ['เราไม่ควรอยู่ในที่ที่มีเสียงดังมาก ๆ เพราะอะไร', 'เป็นอันตรายต่อหู', 'ทำให้หิว', 'ทำให้ตาเสีย'], ['ข้อใดเป็นแหล่งกำเนิดเสียงตามธรรมชาติ', 'ฟ้าร้อง', 'ระนาด', 'รถยนต์'],
+      ['ข้อใดเป็นแหล่งกำเนิดเสียงที่มนุษย์สร้างขึ้น', 'กลอง', 'นกร้อง', 'ฝนตก'], ['เสียงเคลื่อนที่จากแหล่งกำเนิดเสียงมาถึงอวัยวะใด', 'หู', 'มือ', 'เท้า']];
 
     function genScience(ctx) {
-      const cls = pickFresh('sci-cls', SCI_OBJ, 8, x => x.n);
-      const mat = shuffle(SCI_OBJ.filter(o => !cls.includes(o))).slice(0, 8);
-      const p1 = { type: 'choice', inst: 'จำแนกสิ่งของว่าเป็น ของเล่น หรือ ของใช้', short: 'ของเล่น/ของใช้', cols: 2, items: cls.map(o => ({ q: o.n, choices: ['ของเล่น', 'ของใช้'], ans: o.t })) };
-      const p2 = { type: 'fill', inst: 'สิ่งของต่อไปนี้ทำจากวัสดุชนิดใด (เลือกคำในกรอบ)', short: 'ชนิดของวัสดุ', cols: 2,
-        bank: ['ไม้', 'พลาสติก', 'โลหะ', 'ผ้า', 'กระดาษ', 'แก้ว', 'ยาง', 'หิน', 'ดินเผา'], items: mat.map(o => ({ q: `${o.n} ทำจาก {_}`, ans: o.m })) };
-      const p3 = { type: 'choice', inst: 'สิ่งของต่อไปนี้ทำจากวัสดุ 1 ชนิด หรือ หลายชนิด', short: '1 ชนิด/หลายชนิด', cols: 2,
-        items: pickFresh('sci-many', SCI_MANY, 6, x => x[0]).map(x => ({ q: x[0], choices: ['1 ชนิด', 'หลายชนิด'], ans: x[1] })) };
-      const p4 = { type: 'match', inst: 'จับคู่วัสดุกับลักษณะของวัสดุ (เขียนตัวอักษร)', short: 'ลักษณะของวัสดุ', pairs: pickFresh('sci-prop', SCI_PROP, 6, x => x[0]) };
-      const p5 = { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'วัสดุ', items: pickFresh('sci-mm', SCI_MAT_MCQ, 4, x => x[0]).map(x => mcq(x[0], x.slice(1))), cols: 2 };
-      const loud = [...pickFresh('snd-l', SOUND_LOUD.filter(x => x[1] === 'ดัง'), 4, x => x[0]), ...pickFresh('snd-b', SOUND_LOUD.filter(x => x[1] === 'เบา'), 4, x => x[0])];
-      const p6 = { type: 'sort', inst: 'บทที่ 2 · นำเสียงในกรอบไปเขียนลงช่อง เสียงดัง หรือ เสียงเบา', short: 'เสียงดัง/เสียงเบา',
-        words: shuffle(loud).map(x => [x[0], x[1] === 'ดัง' ? 'เสียงดัง' : 'เสียงเบา']), cats: ['เสียงดัง', 'เสียงเบา'] };
-      const p7 = { type: 'choice', inst: 'เครื่องดนตรีต่อไปนี้ทำให้เกิดเสียงโดยวิธีใด', short: 'เครื่องดนตรี', cols: 2,
-        items: pickFresh('snd-i', INSTR, 6, x => x[0]).map(x => ({ q: x[0], choices: ['ตี', 'เป่า', 'ดีด', 'สี'], ans: x[1] })) };
-      const p8 = { type: 'mcq', inst: 'บทที่ 2 · จงวงกลมคำตอบที่ถูกต้อง', short: 'การเกิดเสียง', items: pickFresh('snd-m', SOUND_MCQ, 6, x => x[0]).map(x => mcq(x[0], x.slice(1))) };
+      const toys = [...pickFresh('sci-t1', SCI_OBJ.filter(o => o.t === 'ของเล่น'), 5, x => x.n), ...pickFresh('sci-t2', SCI_OBJ.filter(o => o.t === 'ของใช้'), 5, x => x.n)];
+      const s1 = { type: 'sort', inst: 'จำแนกสิ่งของต่อไปนี้ว่าเป็น ของเล่น หรือ ของใช้', short: 'ของเล่น/ของใช้', words: shuffle(toys.map(o => [o.n, o.t])), cats: ['ของเล่น', 'ของใช้'] };
+      const s2 = { type: 'choice', inst: 'วัตถุต่อไปนี้ทำจากวัสดุ 1 ชนิด หรือ หลายชนิด', short: '1 ชนิด/หลายชนิด', cols: 2, items: pickFresh('sci-many', SCI_MANY, 8, x => x[0]).map(x => ({ q: x[0], choices: ['1 ชนิด', 'หลายชนิด'], ans: x[1] })) };
+      const md = pickFresh('sci-md', MAT_DESC, 6, x => x[0]);
+      const s3 = { type: 'fill', inst: 'เขียนชื่อวัสดุหน้าข้อความสมบัติของวัสดุให้ถูกต้อง', short: 'สมบัติของวัสดุ', bank: shuffle(md.map(x => x[0])), items: md.map(x => ({ q: `{_} ${x[1]}`, ans: x[0] })) };
+      const ps = pickOne(PROP_SETS);
+      const pi = [...shuffle(ps.items.filter(x => x[1] === ps.cats[0])).slice(0, 4), ...shuffle(ps.items.filter(x => x[1] === ps.cats[1])).slice(0, 4)];
+      const s4 = { type: 'sort', inst: `จัดกลุ่มวัตถุตามสมบัติของวัสดุ (${ps.cats.join(' / ')})`, short: 'จัดกลุ่มตามสมบัติ', words: shuffle(pi), cats: ps.cats };
+      const s5 = { type: 'tf', inst: 'กาเครื่องหมาย ✓ หน้าข้อความที่ถูก และ ✗ หน้าข้อความที่ผิด', short: 'ถูก/ผิด', items: pickFresh('sci-mtf', MAT_TF, 12, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) };
+      const s6 = { type: 'mcq', inst: 'ข้อใดเป็นเกณฑ์ที่ใช้ในการจัดกลุ่ม', short: 'เกณฑ์การจัดกลุ่ม', items: pickFresh('sci-crit', CRIT, 4, x => x[0]).map(x => mcq(x[0], x.slice(1))) };
+      const s7 = { type: 'choice', inst: 'วงกลมและเขียนคำตอบให้ถูกต้อง', short: 'วงกลมคำตอบ', items: pickFresh('sci-cw', CIRCLE_WRITE, 6, x => x[0]).map(x => ({ q: x[0], choices: shuffle(x[1]), ans: x[1][0] })) };
+      const ev = [...pickFresh('snd-e1', SOUND_EVENT.filter(x => x[1] === 'เกิดเสียง'), 4, x => x[0]), ...pickFresh('snd-e2', SOUND_EVENT.filter(x => x[1] !== 'เกิดเสียง'), 3, x => x[0])];
+      const s8 = { type: 'choice', inst: 'บทที่ 2 · อ่านเหตุการณ์แล้ววงกลมว่า เกิดเสียง หรือ ไม่เกิดเสียง', short: 'การเกิดเสียง', items: shuffle(ev).map(x => ({ q: x[0], choices: ['เกิดเสียง', 'ไม่เกิดเสียง'], ans: x[1] })) };
+      const src = [...pickFresh('snd-s1', SOUND_SRC.filter(x => x[1] === 'ธรรมชาติ'), 4, x => x[0]), ...pickFresh('snd-s2', SOUND_SRC.filter(x => x[1] !== 'ธรรมชาติ'), 4, x => x[0])];
+      const s9 = { type: 'sort', inst: 'จำแนกแหล่งกำเนิดเสียงให้ถูกต้อง', short: 'แหล่งกำเนิดเสียง', words: shuffle(src.map(x => [x[0], `แหล่งกำเนิดเสียง${x[1] === 'ธรรมชาติ' ? 'ตามธรรมชาติ' : 'ที่มนุษย์สร้างขึ้น'}`])), cats: ['แหล่งกำเนิดเสียงตามธรรมชาติ', 'แหล่งกำเนิดเสียงที่มนุษย์สร้างขึ้น'] };
+      const s10 = { type: 'mcq', inst: 'จงวงกลมคำตอบที่ถูกต้อง', short: 'เสียง', items: pickFresh('snd-m', SOUND_MCQ, 6, x => x[0]).map(x => mcq(x[0], x.slice(1))) };
+      const s11 = { type: 'html', inst: 'เติมข้อความลงในแผนภาพให้ถูกต้อง', short: 'แผนภาพเสียง',
+        html: `<div class="passage">เสียง → เกิดจาก <span class="blank lg"></span> ของวัตถุ → เคลื่อนที่ออกจากแหล่งกำเนิดเสียงไปยัง <span class="blank"></span><br>
+          แหล่งกำเนิดเสียง แบ่งเป็น 2 ประเภท: (1) <span class="blank lg"></span> เช่น <span class="blank"></span> &nbsp; (2) <span class="blank lg"></span> เช่น <span class="blank"></span></div>`,
+        answers: ['การสั่นสะเทือน', 'หู (ผู้ฟัง)', 'ตามธรรมชาติ เช่น ฟ้าร้อง นกร้อง', 'ที่มนุษย์สร้างขึ้น เช่น กลอง รถยนต์'] };
       return [
-        { header: true, topic: 'หน่วยที่ 3 วัสดุและการเกิดเสียง · บทที่ 1 วัสดุ', sections: [p1, p2] },
-        { sections: [p3, p4, p5] },
-        { sections: [p6, p7, p8] }
+        { header: true, topic: 'หน่วยที่ 3 วัสดุและการเกิดเสียง', sections: [s1, s2] },
+        { sections: [s3, s4] },
+        { sections: [s5] },
+        { sections: [s6, s7] },
+        { sections: [s8, s9] },
+        { sections: [s11, s10] }
       ];
     }
 
     /* =====================================================================
-       10) Social Studies IEP — Goods and Services · Spending and Saving money
+       10) Social Studies IEP — Unit 1 Goods and Services · Unit 2 Saving and Spending
        ===================================================================== */
-    const SS_VOC = [
-      ['Goods', 'things we can buy, touch and use'], ['Services', 'jobs that people do to help others'],
-      ['Needs', 'things we must have to live'], ['Wants', 'things we would like to have but can live without'],
-      ['Consumer', 'a person who buys or uses goods and services'], ['Producer', 'a person who makes goods or gives services'],
-      ['Saving', 'keeping money for future use'], ['Spending', 'using money to buy goods or services']
-    ];
-    const SS_GS = [['a book', 'Goods'], ['a pencil', 'Goods'], ['bread', 'Goods'], ['shoes', 'Goods'], ['toys', 'Goods'], ['noodles', 'Goods'], ['an apple', 'Goods'],
-      ['a haircut', 'Services'], ['a taxi driver', 'Services'], ['a dentist', 'Services'], ['a teacher', 'Services'], ['a police officer', 'Services'], ['a massage', 'Services'], ['a doctor', 'Services']];
-    const SS_NW = [['Eating healthy food', 'N'], ['Drinking clean water', 'N'], ['Having a safe home', 'N'], ['Buying medicine', 'N'], ['Wearing clothes', 'N'],
-      ['Buying a new toy car', 'W'], ['Buying a new watch', 'W'], ['Eating cake', 'W'], ['Buying a luxury car', 'W'], ['Playing video games', 'W']];
-    const SS_SAVE = [['Emmie buys a new dress.', 'Spending'], ['Akin puts 50 baht in his piggy bank.', 'Saving'], ['I buy some food at the market.', 'Spending'],
-      ['I put some coins in my money box.', 'Saving'], ['Rome keeps his birthday money.', 'Saving'], ['Mom pays for a haircut.', 'Spending'],
-      ['Ben keeps 10 baht every day for a new bike.', 'Saving'], ['Fah buys ice cream after school.', 'Spending']];
-    const SS_MCQ = [
-      ['What is saving?', 'Keeping money for later', 'Buying a car', 'Spending all your money'],
-      ['Where can you save money?', 'In a piggy bank', 'In a toy box', 'In a trash can'],
-      ['Which one is spending?', 'Buying some food', 'Keeping money', 'Saving coins'],
-      ['Peter buys a toy car. What is he doing?', 'Spending', 'Saving', 'Keeping'],
-      ['Why should we save money?', 'To use it in the future', 'To lose our money', 'To buy everything'],
-      ['Which is a good money habit?', 'Saving money every day', 'Spending all your money', 'Buying everything you want'],
-      ['Which of these shows a SERVICE?', 'A doctor treats sick people', 'A pencil and toys', 'A car in a shop'],
-      ['Who sells GOODS?', 'A fruit seller', 'A barber', 'A teacher'],
-      ['You need a pencil for school. Which is the best choice?', 'A good pencil at a fair price', 'A very expensive pencil', 'A toy you do not need'],
-      ['Before you buy something, what should you ask yourself?', 'Do I need it?', 'Is it pink?', 'Does my friend have it?'],
-      ['Which thing is a need?', 'Food', 'A video game', 'Candy'],
-      ['A person who buys goods is a ...', 'consumer', 'producer', 'teacher']
-    ];
-    const SS_TF = [
-      ['A service is something we can touch.', false], ['Goods are things we can buy and use.', true],
-      ['A consumer buys or uses goods and services.', true], ['Food, shelter, clothing and medicine are basic needs.', true],
-      ['Candy and soda are needs.', false], ['A doctor provides goods.', false], ['Saving money helps us in the future.', true],
-      ['We should spend all our money every day.', false]
-    ];
+    const SS_VOC = [['Goods', 'things we can buy and use'], ['Services', 'jobs people do to help others'], ['Needs', 'things we must have to live'],
+      ['Wants', 'things we would like to have but do not need to live'], ['Consumer', 'a person who buys or uses goods and services'],
+      ['Producer', 'a person who makes goods or provides services'], ['Saving', 'keeping money for future use'], ['Spending', 'using money to buy goods or services'],
+      ['Money', 'what we use to pay for goods or services']];
+    const SS_GS = [['barber', 'services'], ['pizza', 'goods'], ['builder', 'services'], ['doctor', 'services'], ['toys', 'goods'], ['mailman', 'services'],
+      ['medicine', 'goods'], ['computer', 'goods'], ['car', 'goods'], ['T-shirt', 'goods'], ['taxi driver', 'services'], ['dentist', 'services'],
+      ['banker', 'services'], ['rice', 'goods'], ['ice cream', 'goods'], ['police officer', 'services'], ['book', 'goods'], ['teacher', 'services']];
+    const SS_FILLW = [['Food and water are our {_}.', 'needs'], ['Toys and video games are our {_}.', 'wants'], ['Books, pencils and bags are {_}.', 'goods'],
+      ['Teaching and haircuts are {_}.', 'services'], ['Keeping money for the future is called {_}.', 'saving'], ['Using money to buy a toy is called {_}.', 'spending'],
+      ['A bicycle is an example of {_}.', 'goods'], ['A doctor provides {_}.', 'services'], ['Buying candy is an example of {_}.', 'spending'],
+      ['Putting money into a piggy bank is called {_}.', 'saving']];
+    const SS_NW = [['Drinking clean water', 'N'], ['Eating healthy food', 'N'], ['Having a safe home', 'N'], ['Buying medicine', 'N'], ['Wearing clothes', 'N'],
+      ['Buying a new robot toy', 'W'], ['Buying a video game', 'W'], ['Buying a luxury watch', 'W'], ['Eating cake', 'W'], ['Eating unhealthy food', 'W']];
+    const SS_GSS = [['A teacher teaches students.', 'S'], ['A shop sells school bags.', 'G'], ['A doctor helps sick people.', 'S'], ['A child buys a pencil.', 'G'],
+      ['A hairdresser cuts hair.', 'S'], ['Mom buys some rice.', 'G'], ['A taxi driver takes us home.', 'S'], ['Dad buys a new shirt.', 'G']];
+    const SS_SAVE = [['I put money in my piggy bank.', 'Saving'], ['I buy an ice cream.', 'Spending'], ['I keep my money in a box.', 'Saving'], ['I buy a new pencil.', 'Spending'],
+      ['I save money for a new bicycle.', 'Saving'], ['I buy a toy car.', 'Spending'], ['I put 10 baht in my piggy bank.', 'Saving'], ['I buy some candy.', 'Spending'],
+      ['I keep my birthday money.', 'Saving'], ['I buy a new school bag.', 'Spending'], ['I keep my money in a bank.', 'Saving'], ['Jimmy buys a toy car.', 'Spending']];
+    const SS_WORDS = ['FOOD', 'SHELTER', 'BUY', 'SELL', 'PRODUCER', 'BUYER', 'BANKER', 'PILOT', 'CONSUMER', 'MONEY', 'GOODS', 'SAVING', 'TEACHER', 'DOCTOR'];
+    const SS_PAREN = [['An apple is a ( good / service ).', 'good'], ['A teacher provides a ( good / service ).', 'service'], ['A pencil is a ( good / service ).', 'good'],
+      ['A doctor provides a ( good / service ).', 'service'], ['A haircut is a ( good / service ).', 'service'], ['A book is a ( good / service ).', 'good'],
+      ['A hairdresser provides a ( good / service ).', 'service'], ['A toy is a ( good / service ).', 'good'], ['Teaching is a ( good / service ).', 'service'],
+      ['A shirt is a ( good / service ).', 'good']];
+    const SS_MCQ = [['What are goods?', 'Things we can buy', 'Things people do for us', 'Places we visit'], ['What are services?', 'Jobs people do for us', 'Things we eat', 'Things we wear'],
+      ['Which one is a good?', 'Apple', 'Doctor', 'Teacher'], ['Which one is a service?', 'Teaching', 'Pencil', 'Book'], ['Which one is a good?', 'Shoes', 'Haircut', 'Teaching'],
+      ['Who provides a service?', 'Doctor', 'Apple', 'Bag'], ['Which one is NOT a good?', 'Teaching', 'Toy', 'Milk'], ['Which one is NOT a service?', 'Bread', 'Haircut', 'Teaching'],
+      ['What type of goods are our needs?', 'water and house', 'rice and robot', 'car and pencil'], ['We should use money to buy things we ___ before things we ___.', 'need / want', 'want / need', 'need / need'],
+      ['I ___ money to buy things.', 'use', 'walk', 'talk'], ['I should ___ some money every day.', 'save', 'spend', 'throw']];
+    const SS_LISTEN = [['What is saving?', 'Keeping money for later', 'Buying toys', 'Spending all your money'], ['Where can you save money?', 'In a piggy bank', 'In a toy box', 'In a recycle bin'],
+      ['Which one is spending?', 'Buying some clothes', 'Keeping coins', 'Saving money'], ['Jimmy buys a new car. What is he doing?', 'Spending', 'Saving', 'Keeping'],
+      ['Akin keeps 100 baht in his bank. What is he doing?', 'Saving', 'Shopping', 'Spending'], ['Why should we save money?', 'To use it in the future', 'To buy everything', 'To lose our money'],
+      ['Which is a good money habit?', 'Saving money every day', 'Spending money to buy toys', 'Buying everything you want'], ['Which action shows saving?', 'Keeping money in the bank', 'Buying ice cream', 'Spending money for food'],
+      ['Which of the following shows a SERVICE?', 'A teacher teaching', 'A book, a pencil and a toy', 'Clothes in a shop'], ['Which of the following provides GOODS?', 'Medicines', 'Dentist', 'Taxi driver'],
+      ['What should you do with extra money?', 'Save some money', 'Throw it away', 'Spend it all'], ['Anna buys a book for 20 baht. What is she doing?', 'Spending', 'Saving', 'Keeping']];
+    function scramble(w) { let s = w; for (let i = 0; i < 10 && s === w; i++) s = shuffle(w.split('')).join(''); return s; }
 
     function genSSIEP(ctx) {
       const voc = pickFresh('ss-voc', SS_VOC, 6, x => x[0]);
-      const gs = [...pickFresh('ss-g', SS_GS.filter(x => x[1] === 'Goods'), 5, x => x[0]), ...pickFresh('ss-s', SS_GS.filter(x => x[1] === 'Services'), 5, x => x[0])];
-      const nw = [...pickFresh('ss-n', SS_NW.filter(x => x[1] === 'N'), 4, x => x[0]), ...pickFresh('ss-w', SS_NW.filter(x => x[1] === 'W'), 4, x => x[0])];
-      const sv = pickFresh('ss-sv', SS_SAVE, 6, x => x[0]);
+      const gs = pickFresh('ss-gs', SS_GS, 12, x => x[0]);
+      const fw = pickFresh('ss-fw', SS_FILLW, 8, x => x[0]);
+      const nw = pickFresh('ss-nw', SS_NW, 6, x => x[0]);
+      const gss = pickFresh('ss-gss', SS_GSS, 6, x => x[0]);
+      const sv = pickFresh('ss-sv', SS_SAVE, 8, x => x[0]);
+      const un = pickFresh('ss-un', SS_WORDS, 8, x => x);
       return [
-        { header: true, topic: 'Goods and Services · Spending and Saving money', sections: [
+        { header: true, topic: 'Unit 1 Goods and Services · Unit 2 Saving and Spending', sections: [
           { type: 'match', inst: 'Match the words with the correct meanings.', short: 'Vocabulary', pairs: voc },
-          { type: 'sort', inst: 'Write the words in the GOODS or SERVICES column.', short: 'Goods or Services', words: shuffle(gs), cats: ['Goods', 'Services'] }
+          { type: 'choice', inst: 'Sort these words into goods or services. Circle the answer.', short: 'Goods or services', cols: 2, items: gs.map(x => ({ q: x[0], choices: ['goods', 'services'], ans: x[1] })) }
         ] },
-        { sections: [
-          { type: 'choice', inst: 'Write N for NEED or W for WANT.', short: 'Need or Want', cols: 2, items: shuffle(nw).map(x => ({ q: x[0], choices: ['N', 'W'], ans: x[1] })) },
-          { type: 'choice', inst: 'Is it saving or spending? Circle the answer.', short: 'Saving or Spending', items: sv.map(x => ({ q: x[0], choices: ['Saving', 'Spending'], ans: x[1] })) },
-          { type: 'tf', inst: 'Write ✓ (true) or ✗ (false).', short: 'True or False', items: pickFresh('ss-tf', SS_TF, 5, x => x[0]).map(x => ({ q: x[0], ans: x[1] })) }
+        { sections: [{ type: 'fill', inst: 'Choose the correct word: needs / wants / goods / services / saving / spending', short: 'Fill in', bank: ['needs', 'wants', 'goods', 'services', 'saving', 'spending'], items: fw.map(x => ({ q: x[0], ans: x[1] })) },
+          { type: 'choice', inst: 'Write N for NEED or W for WANT.', short: 'Need or Want', cols: 2, items: nw.map(x => ({ q: x[0], choices: ['N', 'W'], ans: x[1] })) }] },
+        { sections: [{ type: 'choice', inst: 'Write G for GOODS or S for SERVICES.', short: 'G or S', items: gss.map(x => ({ q: x[0], choices: ['G', 'S'], ans: x[1] })) },
+          { type: 'choice', inst: 'Write Saving or Spending.', short: 'Saving or Spending', items: sv.map(x => ({ q: x[0], choices: ['Saving', 'Spending'], ans: x[1] })) }] },
+        { sections: [{ type: 'fill', inst: 'Unscramble the words.', short: 'Unscramble', cols: 2, items: un.map(w => ({ q: `<span class="letters">${scramble(w)}</span> = {_}`, ans: w })) },
+          { type: 'choice', inst: 'Circle the correct word in parentheses.', short: 'good / service', cols: 1, items: pickFresh('ss-par', SS_PAREN, 6, x => x[0]).map(x => ({ q: x[0].replace(' ( good / service )', ' ____'), choices: ['good', 'service'], ans: x[1] })) }] },
+        { sections: [{ type: 'mcq', inst: 'Choose the correct answer. Circle a, b or c.', short: 'Choose', cols: 2, items: pickFresh('ss-mcq', SS_MCQ, 10, x => x[0]).map(x => mcq(x[0], x.slice(1))) }] },
+        { sections: [{ type: 'mcq', listen: true, inst: 'Listening Test: a parent reads each question from the answer page. Choose the correct answer.', short: 'Listening', cols: 2,
+          items: pickFresh('ss-li', SS_LISTEN, 10, x => x[0]).map(x => listenItem(x[0], x.slice(1))) }] }
+      ];
+    }
+
+    // Extra pages for คณิตศาสตร์ (พื้นฐาน) modelled on the 1–8 Dec review sheets
+    function mathReviewPages() {
+      const a = randInt(21, 60), b = randInt(a + 3, 98);
+      const t = randInt(2, 9), o = randInt(0, 9);
+      const ex = randInt(1, 6) === 1 ? 100 : randInt(21, 99);
+      const st = randInt(1, 5) * 10 + randInt(1, 9), stp = pickOne([10, 5, 2]);
+      const seq = Array.from({ length: 7 }, (_, i) => st + i * stp).filter(x => x <= 100);
+      const blanks = [3, 6].filter(i => i < seq.length);
+      const cnt = randInt(1, 6) * 10, cstep = pickOne([10, 5]), cdir = pickOne([1, -1]);
+      const cseq = Array.from({ length: 5 }, (_, i) => (cdir > 0 ? cnt : cnt + 40) + i * cstep * cdir).filter(x => x > 0);
+      const rp = shuffle([...Array(80).keys()].map(x => x + 10)).slice(0, randInt(3, 4));
+      const nth = randInt(10, 20);
+      const cmpA = randInt(21, 99), cmpB = randInt(21, 99);
+      const btw = randInt(2, 8) * 10 + randInt(0, 4);
+      const fills = [
+        { q: `${a} &lt; ${b} อ่านว่า {__}`, ans: `${numberToThaiWords(a)}น้อยกว่า${numberToThaiWords(b)}` },
+        { q: `${t} สิบ กับ ${o} หน่วย เขียนเป็นจำนวนโดยใช้เลขไทยได้ {_}`, ans: toThaiNumerals(t * 10 + o) },
+        { q: `${ex} เขียนในรูปกระจายได้ {__}`, ans: ex === 100 ? '100 + 0 + 0' : `${ex - ex % 10} + ${ex % 10}` },
+        { q: `${seq.map((v, i) => blanks.includes(i) ? '<span class="blank sm"></span>' : v).join(', ')} &nbsp;เติมจำนวนที่หายไป`, ans: blanks.map(i => seq[i]).join(', ') },
+        { q: `${cseq.join(', ')} เป็นความสัมพันธ์แบบ (นับเพิ่ม, นับลด) ครั้งละ {_s}`, ans: `${cdir > 0 ? 'นับเพิ่ม' : 'นับลด'} ครั้งละ ${cstep}` },
+        { q: `${[...rp, ...rp].join(' ')} ... จำนวนที่ ${nth} คือจำนวนใด {_}`, ans: String(rp[(nth - 1) % rp.length]) },
+        { q: `${cmpA} {_s} ${numberToThaiWords(cmpB)} &nbsp;(เติมเครื่องหมาย &gt; &lt; =)`, ans: cmpA > cmpB ? '>' : cmpA < cmpB ? '<' : '=' },
+        { q: `จำนวนที่อยู่ระหว่าง ${btw} กับ ${btw + 5} คือ {__}`, ans: [1, 2, 3, 4].map(x => btw + x).join(', ') }
+      ];
+      // 100-chart window with missing cells
+      const r0 = randInt(0, 6), c0 = randInt(0, 5);
+      const cells = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) cells.push(((r0 + r) * 10) + c0 + c + 1);
+      const miss = new Set(shuffle(cells.slice(1)).slice(0, 7));
+      const chart = `<table class="chart100">${[0, 1, 2, 3].map(r => `<tr>${[0, 1, 2, 3, 4].map(c => { const v = cells[r * 5 + c]; return `<td>${miss.has(v) ? '' : v}</td>`; }).join('')}</tr>`).join('')}</table>`;
+
+      const N = shuffle(['มิค', 'อะเดย์', 'ไก่', 'นาวา', 'ปุ๊ก', 'กล้า', 'วิน', 'มาวิน', 'อชิ', 'เคน', 'พุฒิ', 'ออมสิน']);
+      const pr = randInt(12, 45), note = pr > 40 ? 100 : 50;
+      const tm = randInt(15, 45);
+      const p1 = randInt(15, 40), p2 = randInt(15, 45);
+      const ea = randInt(40, 80), eb = randInt(11, ea - 15);
+      const d1 = randInt(10, 25), d2 = randInt(10, 30), d3 = randInt(10, 99 - d1 - d2 > 40 ? 40 : 99 - d1 - d2);
+      const f1 = randInt(20, 45), f2 = randInt(10, 20), f3 = randInt(10, 30);
+      const m1 = randInt(20, 45), m2 = randInt(10, 99 - m1 - 5 > 40 ? 40 : 99 - m1 - 5);
+      const r1 = randInt(25, 60), rw = randInt(5, 15);
+      const sa = randInt(30, 70), sb = randInt(10, 99 - sa > 30 ? 30 : 99 - sa);
+      const WP = [
+        { q: `${N[0]}ซื้อดินสอ ${pr} บาท ให้ธนบัตรใบละ ${note} บาท จะได้รับเงินทอนกี่บาท`, ans: `${note} - ${pr} = ${note - pr} บาท` },
+        { q: `${N[1]}ใช้เวลาเดินทางมาโรงเรียน ${tm} นาที ${N[1]}เดินทางไปกลับใช้เวลากี่นาที`, ans: `${tm} + ${tm} = ${tm * 2} นาที` },
+        { q: `ลูกบอลราคา ${p1} บาท ถุงเท้าราคา ${p2} บาท ถ้าซื้อทั้ง 2 อย่าง ต้องจ่ายเงินเท่าไร`, ans: `${p1} + ${p2} = ${p1 + p2} บาท` },
+        { q: `${N[2]}มียางลบ ${ea} ก้อน มีมากกว่า${N[3]} ${eb} ก้อน ${N[3]}มียางลบกี่ก้อน`, ans: `${ea} - ${eb} = ${ea - eb} ก้อน` },
+        { q: `ในตะกร้ามีส้ม ${d1} ผล มีเงาะ ${d2} ผล มีน้อยหน่า ${d3} ผล ตะกร้านี้มีผลไม้ทั้งหมดกี่ผล`, ans: `${d1} + ${d2} + ${d3} = ${d1 + d2 + d3} ผล` },
+        { q: `${N[4]}ซื้อน้ำหวาน ${f2} บาท ซื้อโดนัท ${f3} บาท เหลือเงิน ${f1} บาท เดิม${N[4]}มีเงินกี่บาท`, ans: `${f2} + ${f3} + ${f1} = ${f1 + f2 + f3} บาท` },
+        { q: `${N[5]}มีเงิน 100 บาท ซื้อสีไม้ ${m1} บาท ซื้อยางลบ ${m2 > 20 ? 15 : m2} บาท ${N[5]}เหลือเงินกี่บาท`, ans: `100 - ${m1} - ${m2 > 20 ? 15 : m2} = ${100 - m1 - (m2 > 20 ? 15 : m2)} บาท` },
+        { q: `${N[6]}ทำข้อสอบคณิตถูก ${r1} ข้อ ทำผิด ${rw} ข้อ ข้อสอบมีทั้งหมดกี่ข้อ`, ans: `${r1} + ${rw} = ${r1 + rw} ข้อ` },
+        { q: `${N[7]}สะสมดาวได้ ${sa} ดวง ได้น้อยกว่า${N[8]} ${sb} ดวง ${N[8]}สะสมดาวได้กี่ดวง`, ans: `${sa} + ${sb} = ${sa + sb} ดวง` }
+      ];
+      const wpSec = (items, start) => ({ type: 'fill', inst: 'เขียนประโยคสัญลักษณ์และหาคำตอบ', short: 'โจทย์ปัญหา', startAt: start,
+        items: items.map(w => ({ q: `${w.q}<div class="ansline">ประโยคสัญลักษณ์<span class="blank lg"></span>ตอบ<span class="blank"></span></div>`, ans: w.ans })) });
+      return [
+        { header: true, topic: 'ทบทวนก่อนสอบ (ชีท 1–8 ธ.ค.)', sections: [
+          { type: 'fill', inst: 'เติมคำตอบให้ถูกต้อง', short: 'เติมคำตอบ', items: fills },
+          { type: 'html', inst: 'เติมตัวเลขที่หายไปจากตารางร้อย', short: 'ตารางร้อย', html: chart, answers: [[...miss].sort((x, y) => x - y).join(', ')] }
         ] },
-        { sections: [
-          { type: 'mcq', listen: true, inst: 'Listening: a parent reads each question aloud. Choose the correct answer.', short: 'Listen and choose',
-            items: pickFresh('ss-mcq', SS_MCQ, 10, x => x[0]).map(x => mcq(x[0], x.slice(1))) }
-        ] }
+        { sections: [wpSec(WP.slice(0, 5), 1)] },
+        { sections: [wpSec(WP.slice(5), 6)] }
       ];
     }
 
