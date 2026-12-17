@@ -1758,8 +1758,55 @@
       });
     }
 
+    // ===== จำตำแหน่งล่าสุด (ชุด / โหมด / ข้อ / คำตอบ) ไว้ใช้หลังรีเฟรช =====
+    const SESSION_KEY = "alcpt_session_v1";
+    let session = {};
+    try {
+      session = JSON.parse(localStorage.getItem(SESSION_KEY) || "{}") || {};
+    } catch (e) {}
+    if (!session.answers) session.answers = {};
+    if (!session.lists) session.lists = {};
+    let positionLocked = true; // กันไม่ให้ตำแหน่งเดิมถูกเขียนทับก่อนกู้คืนเสร็จ
+
+    function saveSession() {
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } catch (e) {}
+    }
+
+    function clearSaved(formNum, mode) {
+      delete session.answers[formNum + "|" + mode];
+      delete session.lists[formNum + "|" + mode];
+      saveSession();
+    }
+
+    function savePosition() {
+      if (positionLocked) return;
+      const cards = getCards();
+      // ข้อแรกที่ยังเห็นอยู่บนจอ
+      const card = cards.find(c => c.getBoundingClientRect().bottom > 80);
+      const started = cards.length > 0 && cards[0].getBoundingClientRect().top < window.innerHeight / 2;
+      session.pos = started && card
+        ? { n: card.dataset.questionNumber, top: card.getBoundingClientRect().top }
+        : { y: window.scrollY };
+      saveSession();
+    }
+
+    function restorePosition(pos) {
+      if (!pos) return;
+      const card = pos.n && document.getElementById(`question-card-${pos.n}`);
+      if (card) {
+        setCurrentCard(card, false);
+        window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - pos.top, behavior: "instant" });
+      } else if (typeof pos.y === "number") {
+        window.scrollTo({ top: pos.y, behavior: "instant" });
+      }
+    }
+
     function selectForm(formNum) {
       stopAllAudio();
+      clearSaved(formNum, "wrong");
+      clearSaved(formNum, "review");
       activeForm = formNum;
       buildFormSelector();
       renderFormQuiz(formNum);
@@ -1767,6 +1814,7 @@
 
     function resetCurrentForm() {
       stopAllAudio();
+      clearSaved(activeForm, currentMode);
       renderFormQuiz(activeForm);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1933,6 +1981,7 @@
       st.current = k;
       st.pending = null;
       saveChunkStore();
+      clearSaved(activeForm, "chunk");
       stopAllAudio();
       renderFormQuiz(activeForm);
       scrollToToolbar();
@@ -1948,6 +1997,7 @@
       if (!confirm(`เริ่มด่านทีละ ${CHUNK_SIZE} ข้อของชุดที่ ${activeForm} ใหม่ตั้งแต่ด่านแรก และล็อกด่านอื่นทั้งหมดใช่ไหม?`)) return;
       chunkStore[activeForm] = { unlocked: 0, current: 0, pending: null };
       saveChunkStore();
+      clearSaved(activeForm, "chunk");
       continueChunk();
     }
 
@@ -1958,6 +2008,7 @@
       const level = st.current;
       const [s, e] = chunkRange(activeForm, level);
       chunkEvaluated = true;
+      clearSaved(activeForm, "chunk");
       let html;
 
       if (wrongQuestions.length > 0) {
@@ -2075,6 +2126,7 @@
     function setMode(mode) {
       currentMode = MODE_LABELS[mode] ? mode : "all";
       stopAllAudio();
+      if (currentMode === "wrong" || currentMode === "review") clearSaved(activeForm, currentMode);
       renderFormQuiz(activeForm);
       const toolbar = document.getElementById("quiz-toolbar");
       if (toolbar) toolbar.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2086,6 +2138,7 @@
       saveProgress();
       delete chunkStore[activeForm];
       saveChunkStore();
+      Object.keys(MODE_LABELS).forEach(m => clearSaved(activeForm, m));
       currentMode = "all";
       buildFormSelector();
       renderFormQuiz(activeForm);
@@ -2204,7 +2257,14 @@
 
       currentCard = null;
       chunkEvaluated = false;
-      const indices = getQuestionIndices(formNum, currentMode);
+      const sessionKey = formNum + "|" + currentMode;
+      session.form = formNum;
+      session.mode = currentMode;
+      const keepList = currentMode === "wrong" || currentMode === "review";
+      const indices = (keepList && session.lists[sessionKey] && session.lists[sessionKey].filter(i => questions[i])) ||
+        getQuestionIndices(formNum, currentMode);
+      if (keepList && indices.length > 0) session.lists[sessionKey] = indices;
+      saveSession();
       let modeSuffix = currentMode !== "all" && questions.length > 0 ? ` — ${MODE_LABELS[currentMode]}` : "";
       if (currentMode === "chunk" && questions.length > 0) {
         const cst = getChunkState(formNum);
@@ -2281,6 +2341,9 @@
 
       let addedListeningBanner = false;
       let addedReadingBanner = false;
+
+      const restores = [];
+      let restoring = false;
 
       indices.forEach((index) => {
         const item = questions[index];
@@ -2397,6 +2460,7 @@
           const choiceEl = document.createElement("div");
           choiceEl.className = "choice-item";
           choiceEl.dataset.isCorrect = choiceObj.isCorrect ? "true" : "false";
+          choiceEl.dataset.choiceIndex = String(item.choices.indexOf(choiceObj.text));
 
           const radioId = `f${formNum}_q_${index}_choice_${radioIndex}`;
           const leftWrap = document.createElement("div");
@@ -2494,10 +2558,15 @@
             expBox.classList.add("is-visible");
           }
 
-          // บันทึกผลลงระบบทวน แล้วอัปเดตตัวเลขบนปุ่มโหมด/ปุ่มเลือกชุด
-          recordAnswer(formNum, index, isCorrect);
-          renderModeBar(formNum);
-          buildFormSelector();
+          // บันทึกผลลงระบบทวน แล้วอัปเดตตัวเลขบนปุ่มโหมด/ปุ่มเลือกชุด (ไม่นับซ้ำตอนกู้คืนหลังรีเฟรช)
+          if (!restoring) {
+            if (!session.answers[sessionKey]) session.answers[sessionKey] = {};
+            session.answers[sessionKey][index] = { c: Number(selectedChoiceElement.dataset.choiceIndex), q: item.q.slice(0, 60) };
+            saveSession();
+            recordAnswer(formNum, index, isCorrect);
+            renderModeBar(formNum);
+            buildFormSelector();
+          }
 
           answeredQuestions++;
           updateScoreDisplay();
@@ -2508,10 +2577,22 @@
         });
 
         listContainer.appendChild(card);
+
+        const saved = (session.answers[sessionKey] || {})[index];
+        if (saved && saved.q === item.q.slice(0, 60)) {
+          const choiceEl = choicesContainer.querySelector(`.choice-item[data-choice-index="${saved.c}"]`);
+          if (choiceEl) restores.push(choiceEl.querySelector("input"));
+        }
       });
 
       mainArea.innerHTML = "";
       mainArea.appendChild(listContainer);
+      restoring = true;
+      restores.forEach(radio => {
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      restoring = false;
       const firstCard = listContainer.querySelector(".question-card");
       if (firstCard) setCurrentCard(firstCard, false);
     }
@@ -2544,6 +2625,7 @@
         const card = document.createElement("div");
         card.className = "question-card";
         card.id = `question-card-${index + 1}`;
+        card.dataset.questionNumber = String(index + 1);
         card.addEventListener("click", () => setCurrentCard(card, false));
         card.innerHTML = `
           <div class="question-header">
@@ -2684,9 +2766,31 @@
       restartChunks
     });
 
-    // เริ่มต้นโหลดหน้าเว็บที่ชุดที่ 81
+    // เริ่มต้นโหลดหน้าเว็บที่ตำแหน่งล่าสุด (ครั้งแรกเริ่มที่ชุดที่ 81)
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    const lastPos = session.pos;
+    if (getSortedFormNumbers().includes(session.form)) activeForm = session.form;
+    if (MODE_LABELS[session.mode]) currentMode = session.mode;
     buildFormSelector();
-    renderFormQuiz(81);
+    renderFormQuiz(activeForm);
+
+    let scrollTimer = null;
+    window.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(savePosition, 150);
+    }, { passive: true });
+    window.addEventListener("pagehide", savePosition);
+
+    function finishRestore() {
+      restorePosition(lastPos);
+      // รอให้การเลื่อนอัตโนมัติอื่น (เช่น สรุปคะแนน) ทำงานก่อน แล้วค่อยกลับมาที่ข้อเดิม
+      setTimeout(() => {
+        restorePosition(lastPos);
+        positionLocked = false;
+      }, 450);
+    }
+    if (document.readyState === "complete") finishRestore();
+    else window.addEventListener("load", finishRestore);
   })();
   </script>
 </body>
