@@ -1764,20 +1764,12 @@
     try {
       session = JSON.parse(localStorage.getItem(SESSION_KEY) || "{}") || {};
     } catch (e) {}
-    if (!session.answers) session.answers = {};
-    if (!session.lists) session.lists = {};
     let positionLocked = true; // กันไม่ให้ตำแหน่งเดิมถูกเขียนทับก่อนกู้คืนเสร็จ
 
     function saveSession() {
       try {
         localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       } catch (e) {}
-    }
-
-    function clearSaved(formNum, mode) {
-      delete session.answers[formNum + "|" + mode];
-      delete session.lists[formNum + "|" + mode];
-      saveSession();
     }
 
     function savePosition() {
@@ -1805,8 +1797,6 @@
 
     function selectForm(formNum) {
       stopAllAudio();
-      clearSaved(formNum, "wrong");
-      clearSaved(formNum, "review");
       activeForm = formNum;
       buildFormSelector();
       renderFormQuiz(formNum);
@@ -1814,7 +1804,6 @@
 
     function resetCurrentForm() {
       stopAllAudio();
-      clearSaved(activeForm, currentMode);
       renderFormQuiz(activeForm);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1981,7 +1970,6 @@
       st.current = k;
       st.pending = null;
       saveChunkStore();
-      clearSaved(activeForm, "chunk");
       stopAllAudio();
       renderFormQuiz(activeForm);
       scrollToToolbar();
@@ -1997,7 +1985,6 @@
       if (!confirm(`เริ่มด่านทีละ ${CHUNK_SIZE} ข้อของชุดที่ ${activeForm} ใหม่ตั้งแต่ด่านแรก และล็อกด่านอื่นทั้งหมดใช่ไหม?`)) return;
       chunkStore[activeForm] = { unlocked: 0, current: 0, pending: null };
       saveChunkStore();
-      clearSaved(activeForm, "chunk");
       continueChunk();
     }
 
@@ -2008,7 +1995,6 @@
       const level = st.current;
       const [s, e] = chunkRange(activeForm, level);
       chunkEvaluated = true;
-      clearSaved(activeForm, "chunk");
       let html;
 
       if (wrongQuestions.length > 0) {
@@ -2126,7 +2112,6 @@
     function setMode(mode) {
       currentMode = MODE_LABELS[mode] ? mode : "all";
       stopAllAudio();
-      if (currentMode === "wrong" || currentMode === "review") clearSaved(activeForm, currentMode);
       renderFormQuiz(activeForm);
       const toolbar = document.getElementById("quiz-toolbar");
       if (toolbar) toolbar.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2138,7 +2123,6 @@
       saveProgress();
       delete chunkStore[activeForm];
       saveChunkStore();
-      Object.keys(MODE_LABELS).forEach(m => clearSaved(activeForm, m));
       currentMode = "all";
       buildFormSelector();
       renderFormQuiz(activeForm);
@@ -2257,14 +2241,10 @@
 
       currentCard = null;
       chunkEvaluated = false;
-      const sessionKey = formNum + "|" + currentMode;
       session.form = formNum;
       session.mode = currentMode;
-      const keepList = currentMode === "wrong" || currentMode === "review";
-      const indices = (keepList && session.lists[sessionKey] && session.lists[sessionKey].filter(i => questions[i])) ||
-        getQuestionIndices(formNum, currentMode);
-      if (keepList && indices.length > 0) session.lists[sessionKey] = indices;
       saveSession();
+      const indices = getQuestionIndices(formNum, currentMode);
       let modeSuffix = currentMode !== "all" && questions.length > 0 ? ` — ${MODE_LABELS[currentMode]}` : "";
       if (currentMode === "chunk" && questions.length > 0) {
         const cst = getChunkState(formNum);
@@ -2341,9 +2321,6 @@
 
       let addedListeningBanner = false;
       let addedReadingBanner = false;
-
-      const restores = [];
-      let restoring = false;
 
       indices.forEach((index) => {
         const item = questions[index];
@@ -2460,7 +2437,6 @@
           const choiceEl = document.createElement("div");
           choiceEl.className = "choice-item";
           choiceEl.dataset.isCorrect = choiceObj.isCorrect ? "true" : "false";
-          choiceEl.dataset.choiceIndex = String(item.choices.indexOf(choiceObj.text));
 
           const radioId = `f${formNum}_q_${index}_choice_${radioIndex}`;
           const leftWrap = document.createElement("div");
@@ -2558,15 +2534,10 @@
             expBox.classList.add("is-visible");
           }
 
-          // บันทึกผลลงระบบทวน แล้วอัปเดตตัวเลขบนปุ่มโหมด/ปุ่มเลือกชุด (ไม่นับซ้ำตอนกู้คืนหลังรีเฟรช)
-          if (!restoring) {
-            if (!session.answers[sessionKey]) session.answers[sessionKey] = {};
-            session.answers[sessionKey][index] = { c: Number(selectedChoiceElement.dataset.choiceIndex), q: item.q.slice(0, 60) };
-            saveSession();
-            recordAnswer(formNum, index, isCorrect);
-            renderModeBar(formNum);
-            buildFormSelector();
-          }
+          // บันทึกผลลงระบบทวน แล้วอัปเดตตัวเลขบนปุ่มโหมด/ปุ่มเลือกชุด
+          recordAnswer(formNum, index, isCorrect);
+          renderModeBar(formNum);
+          buildFormSelector();
 
           answeredQuestions++;
           updateScoreDisplay();
@@ -2577,22 +2548,10 @@
         });
 
         listContainer.appendChild(card);
-
-        const saved = (session.answers[sessionKey] || {})[index];
-        if (saved && saved.q === item.q.slice(0, 60)) {
-          const choiceEl = choicesContainer.querySelector(`.choice-item[data-choice-index="${saved.c}"]`);
-          if (choiceEl) restores.push(choiceEl.querySelector("input"));
-        }
       });
 
       mainArea.innerHTML = "";
       mainArea.appendChild(listContainer);
-      restoring = true;
-      restores.forEach(radio => {
-        radio.checked = true;
-        radio.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-      restoring = false;
       const firstCard = listContainer.querySelector(".question-card");
       if (firstCard) setCurrentCard(firstCard, false);
     }
