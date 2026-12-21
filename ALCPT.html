@@ -14676,7 +14676,8 @@
     const PROGRESS_KEY = "alcpt_progress_v1";
     const BOX_INTERVAL_DAYS = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
     const MASTERED_BOX = 4;
-    const MODE_LABELS = { all: "ทั้งชุด", chunk: "ทีละ 10 ข้อ", wrong: "เฉพาะข้อที่ผิด", review: "ทวนวันนี้", key: "หน้าเฉลย" };
+    const MODE_LABELS = { all: "ทั้งชุด", chunk: "ทีละ 10 ข้อ", wrong: "เฉพาะข้อที่ผิด", review: "ทวนวันนี้", often: "ผิดบ่อย", key: "หน้าเฉลย" };
+    const OFTEN_WRONG = 2; // ผิดสะสมตั้งแต่กี่ครั้งถึงนับว่าผิดบ่อย
     let currentMode = "all";
     let currentCard = null;
     let chunkEvaluated = false;
@@ -14721,16 +14722,17 @@
     function getFormStats(formNum) {
       const questions = FORMS_DATA[formNum] || [];
       const today = todayNum();
-      let wrong = 0, due = 0, mastered = 0, seen = 0;
+      let wrong = 0, due = 0, mastered = 0, seen = 0, often = 0;
       questions.forEach((_, idx) => {
         const rec = getRecord(formNum, idx);
         if (!rec) return;
         seen++;
         if (rec.lastCorrect === false) wrong++;
+        if ((rec.wrong || 0) >= OFTEN_WRONG) often++;
         if (rec.due <= today) due++;
         if (rec.box >= MASTERED_BOX) mastered++;
       });
-      return { total: questions.length, wrong, due, mastered, seen };
+      return { total: questions.length, wrong, due, mastered, seen, often };
     }
 
     function getQuestionIndices(formNum, mode) {
@@ -14745,6 +14747,12 @@
           const r = getRecord(formNum, i);
           return r && r.lastCorrect === false;
         });
+      }
+      if (mode === "often") {
+        // เรียงจากผิดมากไปน้อย (ผิดเท่ากันเรียงตามเลขข้อ)
+        return all
+          .filter(i => { const r = getRecord(formNum, i); return r && (r.wrong || 0) >= OFTEN_WRONG; })
+          .sort((a, b) => getRecord(formNum, b).wrong - getRecord(formNum, a).wrong || a - b);
       }
       if (mode === "review") {
         return all.filter(i => {
@@ -14939,6 +14947,7 @@
           ${btn("chunk", "🔟 ทีละ 10 ข้อ", `${chunkPassed}/${chunkCount}`, "ทำทีละ 10 ข้อ ตอบถูกครบจึงไปด่านถัดไป")}
           ${btn("wrong", "❌ เฉพาะข้อที่ผิด", s.wrong, "ข้อที่ตอบผิดในครั้งล่าสุด — ทำจนเหลือ 0")}
           ${btn("review", "🔁 ทวนวันนี้", s.due, "ข้อที่ถึงรอบทวนตามระยะเวลา (ผิด = วันนี้, ถูกติดกันจะเว้นห่างขึ้น 1/3/7/14 วัน)")}
+          ${btn("often", "🔥 ผิดบ่อย", s.often, `ข้อที่เคยตอบผิดสะสมตั้งแต่ ${OFTEN_WRONG} ครั้งขึ้นไป — เรียงจากผิดมากสุด`)}
           ${btn("key", "📝 หน้าเฉลย", s.total, "ดูเฉลยทุกข้อของชุดนี้")}
         </div>
         ${chunkNav}
@@ -15135,7 +15144,9 @@
       }
 
       if (indices.length === 0) {
-        const msg = currentMode === "wrong"
+        const msg = currentMode === "often"
+          ? { icon: "💪", title: "ยังไม่มีข้อที่ผิดบ่อยในชุดนี้", desc: `ข้อที่ตอบผิดสะสมตั้งแต่ ${OFTEN_WRONG} ครั้งขึ้นไปจะมารวมที่นี่ — ลองทำทั้งชุดหลายรอบเพื่อให้ระบบรู้จุดอ่อน` }
+          : currentMode === "wrong"
           ? { icon: "🎉", title: "ไม่มีข้อที่ผิดค้างอยู่ในชุดนี้", desc: "ข้อที่เคยผิดตอบถูกครบแล้ว (หรือยังไม่เคยทำชุดนี้) ลองทำทั้งชุดเพื่อหาจุดที่ยังไม่แม่น" }
           : { icon: "✅", title: "วันนี้ไม่มีข้อที่ต้องทวนในชุดนี้", desc: "ข้อที่ตอบถูกจะเว้นระยะทวนห่างขึ้นเรื่อยๆ (1 / 3 / 7 / 14 วัน) กลับมาทวนใหม่ตามรอบ หรือลองชุดอื่นที่มีตัวเลขสีแดงบนปุ่มเลือกชุด" };
         metaEl.textContent = `โหมด: ${MODE_LABELS[currentMode]} • 0 ข้อ`;
