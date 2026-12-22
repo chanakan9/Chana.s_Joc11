@@ -1026,9 +1026,9 @@
     <div class="container">
       <div class="hero-card">
         <span class="hero-eyebrow">ALCPT Practice Hub</span>
-        <h1 class="hero-title">อ่าน ALCPT ชุด 51,68,70,72,80 </h1>
+        <h1 class="hero-title">อ่าน ALCPT ชุด 60 – 80</h1>
         <p class="hero-subtitle">เลือกชุดข้อสอบที่ต้องการฝึกซ้อม ตรวจคำตอบทันทีรายข้อ พร้อมสรุปคะแนนแบบเรียลไทม์</p>
-        <span class="form-selector-label">เลือกชุดข้อสอบ (Form 81 – Form 100)</span>
+        <span class="form-selector-label">เลือกชุดข้อสอบ (Form 60 – Form 80 • ไม่รวมชุด 66, 72)</span>
         <div class="form-grid" id="form-selector-grid" role="tablist" aria-label="เลือกชุดข้อสอบ ALCPT"></div>
 
         <div class="import-bar">
@@ -1096,7 +1096,7 @@
     const AUDIO_BASE = "https://acelangvox.com/wp-content/uploads/2024/10/";
     const UPLOADS_BASE = "https://acelangvox.com/wp-content/uploads/";
 
-    // ข้อมูลข้อสอบ ALCPT แยกตามเลขชุด (81 - 100)
+    // ข้อมูลข้อสอบ ALCPT แยกตามเลขชุด (เฉพาะชุดที่แสดงในหน้าเว็บ: 60 - 80 ยกเว้น 66, 72)
     /* __FORMS_DATA_START__ */
     const FORMS_DATA = {
   "51": [
@@ -14143,7 +14143,17 @@
     /* __FORMS_DATA_END__ */
 
     const STORAGE_KEY = "alcpt_imported_forms_v1";
-    const BUILTIN_FORMS = [81, 82];
+    // ชุดที่ฝังอยู่ในไฟล์นี้แล้ว (ไม่ต้องเก็บซ้ำใน localStorage)
+    const BUILTIN_FORMS = Object.keys(FORMS_DATA).map(Number);
+
+    // ===== ชุดที่แสดงในหน้าเว็บ: แก้ตรงนี้ที่เดียวถ้าต้องการเพิ่ม/ตัดชุด =====
+    const FORM_MIN = 60;
+    const FORM_MAX = 80;
+    const EXCLUDED_FORMS = [66, 72]; // ออกสอบไปแล้ว — ซ่อนจากหน้าเว็บและไม่รวมในไฟล์ที่บันทึก
+    const ALLOWED_FORMS = [];
+    for (let f = FORM_MIN; f <= FORM_MAX; f++) {
+      if (!EXCLUDED_FORMS.includes(f)) ALLOWED_FORMS.push(f);
+    }
 
     // โหลดข้อมูลชุดข้อสอบที่เคยนำเข้าไว้ในเบราว์เซอร์ (ถ้ามี)
     try {
@@ -14161,26 +14171,19 @@
       }
     } catch (e) {}
 
-    // สร้างช่องข้อมูลชุดที่ 81 ถึง 100 ไว้รองรับการเพิ่มข้อสอบ
-    for (let f = 81; f <= 100; f++) {
-      if (!FORMS_DATA[f]) {
-        FORMS_DATA[f] = [];
-      }
-    }
+    // สร้างช่องข้อมูลของชุดที่แสดงไว้รองรับการเพิ่มข้อสอบ
+    ALLOWED_FORMS.forEach(f => {
+      if (!FORMS_DATA[f]) FORMS_DATA[f] = [];
+    });
 
-    let activeForm = 81;
+    // เริ่มที่ชุดแรกที่มีข้อสอบ (ถ้ายังไม่มีเลยให้เริ่มที่ชุดแรกของช่วง)
+    let activeForm = ALLOWED_FORMS.find(f => FORMS_DATA[f].length > 0) || ALLOWED_FORMS[0];
     let currentScore = 0;
     let answeredQuestions = 0;
     let totalQuestions = 0;
 
     function getSortedFormNumbers() {
-      const nums = new Set();
-      for (let f = 81; f <= 100; f++) nums.add(f);
-      Object.keys(FORMS_DATA).forEach(k => {
-        const n = Number(k);
-        if (Number.isInteger(n) && n > 0) nums.add(n);
-      });
-      return Array.from(nums).sort((a, b) => a - b);
+      return ALLOWED_FORMS.slice();
     }
 
     function getLoadedFormNumbers() {
@@ -14252,6 +14255,11 @@
 
       if (res.error) {
         showImportStatus("❌ แปลงโค้ดไม่สำเร็จ: " + res.error, true);
+        return;
+      }
+
+      if (!ALLOWED_FORMS.includes(res.formNum)) {
+        showImportStatus(`❌ ชุดที่ ${res.formNum} อยู่นอกช่วงที่เปิดใช้ (ชุด ${FORM_MIN}–${FORM_MAX} ไม่รวม ${EXCLUDED_FORMS.join(", ")}) จึงไม่ได้นำเข้า`, true);
         return;
       }
 
@@ -14421,8 +14429,8 @@
             rawLine = bClone.textContent || "";
           }
           const cleanedSublines = rawLine
-            .replace(/﻿/g, "")
-            .replace(/ /g, " ")
+            .replace(/\uFEFF/g, "")
+            .replace(/\u00A0/g, " ")
             .split("\n")
             .map(s => s.replace(/[ \t]+/g, " ").trim())
             .filter(s => s && s !== "&nbsp;" && s !== "&amp;nbsp;");
@@ -14447,8 +14455,8 @@
           const lbl = field.querySelector("label.ays-quiz-keyboard-label") || field.querySelector("label:not(.ays_answer_image)");
           const rawChoice = lbl ? lbl.textContent : field.textContent;
           return rawChoice
-            .replace(/﻿/g, "")
-            .replace(/ /g, " ")
+            .replace(/\uFEFF/g, "")
+            .replace(/\u00A0/g, " ")
             .replace(/[ \t\r\n]+/g, " ")
             .trim()
             .replace(/^(?:[a-d]\.\s*|\.\s*)/i, "")
@@ -14464,7 +14472,7 @@
           const expClone = expDiv.cloneNode(true);
           expClone.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
           expClone.querySelectorAll("p").forEach(p => p.append("\n"));
-          const rawExp = (expClone.textContent || "").replace(/﻿/g, "").replace(/ /g, " ");
+          const rawExp = (expClone.textContent || "").replace(/\uFEFF/g, "").replace(/\u00A0/g, " ");
           const expLines = rawExp.split("\n").map(s => s.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
           if (expLines.length > 0) {
             const joined = expLines.join(" ");
@@ -14509,6 +14517,8 @@
           const res = parseAceLangVoxHtml(text, file.name);
           if (res.error) {
             errors.push(res.error);
+          } else if (!ALLOWED_FORMS.includes(res.formNum)) {
+            errors.push(`ชุดที่ ${res.formNum} (${file.name}) อยู่นอกช่วงที่เปิดใช้ จึงข้ามไป`);
           } else {
             FORMS_DATA[res.formNum] = res.questions;
             importedForms.push({ formNum: res.formNum, count: res.questions.length });
@@ -15131,7 +15141,7 @@
             </p>
             <div class="empty-state-actions">
               <button type="button" class="btn-import" onclick="triggerHtmlImport()">📂 เลือกไฟล์ .html นำเข้าข้อสอบ</button>
-              <button type="button" class="btn-back-81" onclick="selectForm(81)">กลับไปทำชุดที่ 81</button>
+              ${getLoadedFormNumbers().length > 0 ? `<button type="button" class="btn-back-81" onclick="selectForm(${getLoadedFormNumbers()[0]})">กลับไปทำชุดที่ ${getLoadedFormNumbers()[0]}</button>` : ""}
             </div>
           </div>
         `;
@@ -15590,10 +15600,12 @@
       restartChunks
     });
 
-    // เริ่มต้นโหลดหน้าเว็บที่ตำแหน่งล่าสุด (ครั้งแรกเริ่มที่ชุดที่ 81)
+    // เริ่มต้นโหลดหน้าเว็บที่ตำแหน่งล่าสุด (ครั้งแรกเริ่มที่ชุดแรกที่มีข้อสอบ)
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    const lastPos = session.pos;
-    if (getSortedFormNumbers().includes(session.form)) activeForm = session.form;
+    // ถ้าชุดที่จำไว้ถูกตัดออกแล้ว ให้เริ่มที่ชุดเริ่มต้นและไม่กู้ตำแหน่งเลื่อนเดิม
+    const restoredForm = getSortedFormNumbers().includes(session.form);
+    const lastPos = restoredForm ? session.pos : null;
+    if (restoredForm) activeForm = session.form;
     if (MODE_LABELS[session.mode]) currentMode = session.mode;
     buildFormSelector();
     renderFormQuiz(activeForm);
